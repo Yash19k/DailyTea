@@ -12,14 +12,7 @@ export const SOURCE_TYPES = [
 ] as const;
 export type SourceType = (typeof SOURCE_TYPES)[number];
 
-export const CONTENT_STATUSES = [
-  'pending',
-  'ok',
-  'paywalled',
-  'blocked',
-  'failed',
-  'skipped',
-] as const;
+export const CONTENT_STATUSES = ['pending', 'ok', 'paywalled', 'blocked', 'failed'] as const;
 export type ContentStatus = (typeof CONTENT_STATUSES)[number];
 
 export type SourceRunStatus = 'running' | 'ok' | 'not_modified' | 'empty' | 'error' | 'skipped';

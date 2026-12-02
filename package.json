@@ -17,6 +17,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "pnpm -r test",
+    "test:int": "pnpm --filter @techpulse/core test:int",
     "test:e2e": "pnpm --filter @techpulse/web test:e2e",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
     "db:up": "docker compose up -d db",

@@ -131,6 +131,10 @@ export const articles = pgTable(
     }),
     engagement: jsonb('engagement').$type<Engagement>().notNull().default({}),
     lang: text('lang'),
+    /** Publisher display name (Google News items carry the real publisher, not "Google News"). */
+    outlet: text('outlet'),
+    /** Publisher domain: "distinct sources" are counted by this, so TechCrunch + TechCrunch AI = 1. */
+    outletDomain: text('outlet_domain'),
     /** Set when the pipeline (extract → embed → cluster) has finished with this article. */
     processedAt: tstz('processed_at'),
     processAttempts: smallint('process_attempts').notNull().default(0),
@@ -140,6 +144,7 @@ export const articles = pgTable(
     index('articles_fetched_at_idx').on(t.fetchedAt),
     index('articles_cluster_id_idx').on(t.clusterId),
     index('articles_source_id_idx').on(t.sourceId),
+    index('articles_outlet_domain_idx').on(t.outletDomain),
     index('articles_unprocessed_idx')
       .on(t.fetchedAt)
       .where(sql`processed_at is null`),

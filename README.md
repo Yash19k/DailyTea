@@ -17,10 +17,23 @@ cp .env.example .env.local      # then fill in what you have (all keys optional 
 pnpm gen:tokens                 # prints ADMIN_TOKEN / BOT_TOKEN for .env.local
 pnpm db:up                      # Postgres 18 + pgvector on localhost:5433
 pnpm db:migrate
+pnpm sources:check              # fetch every source live (no DB), prints OK / EMPTY / SKIP / FAIL
+pnpm ingest:once                # seed sources + fetch them all into the local DB, prints a report
 pnpm dev                        # http://localhost:3000
 ```
 
-Run `pnpm check` (typecheck + lint + unit tests) before committing.
+Run `pnpm check` (typecheck + lint + unit tests) and `pnpm test:int` (DB integration tests,
+needs `pnpm db:up`) before committing.
+
+### Sources
+
+All sources live in [`packages/core/sources/sources.config.ts`](packages/core/sources/sources.config.ts)
+as data (RSS feeds, Hacker News, Hugging Face Papers, GitHub Trending, Google News searches, Lobsters,
+DEV, Bluesky and two scraped lab news pages). `pnpm seed` inserts new ones; after that the database
+(and later `/admin`) owns weights, cadence and on/off. TechPulse identifies itself as
+`TechPulseBot/1.0 (+SITE_URL/about)`, sends conditional requests, honours robots.txt for crawled pages,
+and disables sources that keep failing rather than working around blocks. Bluesky needs an app password
+(`BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD`); without it, that source is skipped.
 
 ## Documentation
 

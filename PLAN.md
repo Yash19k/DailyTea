@@ -9,29 +9,30 @@ Status legend: `[ ]` todo · `[x]` done · `[~]` built but not yet verified live
 
 ## Phase 1 — Foundation
 
-- [ ] pnpm workspace (`apps/*`, `packages/*`, `services/*`), root scripts, `tsconfig.base.json` (strict)
-- [ ] ESLint 9 flat config (typescript-eslint) + Prettier; `pnpm lint`, `pnpm typecheck`, `pnpm format`
-- [ ] `docker-compose.yml` with `pgvector/pgvector` (Postgres 17), healthcheck, named volume
-- [ ] `packages/core/env.ts`: zod-validated env, lazy, context-aware (DB required, LLM keys optional)
-- [ ] `packages/core/util/logger.ts` (pino JSON; pretty stream for scripts)
-- [ ] Drizzle schema for every table in SPEC §4 + indexes (HNSW cosine, btree, GIN tsvector)
-- [ ] Migrations: custom `0000` enabling `vector` (+ `pg_trgm`), generated schema migration, `pnpm db:migrate`
-- [ ] DB client: `pg` Pool locally, Neon serverless Pool when the URL is a Neon host
-- [ ] `apps/web` Next.js skeleton that boots (`pnpm dev`)
-- [ ] Vitest wired in `packages/core`; one smoke test
-- [ ] `CLAUDE.md`, README skeleton, `.env.example`, `.gitignore`
-- [ ] Verify: fresh DB → `pnpm db:migrate` OK; `pnpm dev` serves; typecheck + lint + test clean → commit
+- [x] pnpm workspace (`apps/*`, `packages/*`, `services/*`), root scripts, `tsconfig.base.json` (strict)
+- [x] ESLint 9 flat config (typescript-eslint) + Prettier; `pnpm lint`, `pnpm typecheck`, `pnpm format`
+- [x] `docker-compose.yml` with `pgvector/pgvector:pg18` (Postgres 18, port 5433), healthcheck, named volume, `techpulse_test` DB
+- [x] `packages/core/env.ts`: zod-validated env, lazy, context-aware (DB required, LLM keys optional)
+- [x] `packages/core/util/logger.ts` (pino JSON; pretty stream for scripts)
+- [x] Drizzle schema for every table in SPEC §4 + indexes (HNSW cosine, btree, GIN tsvector)
+- [x] Migrations: custom `0000` enabling `vector`, generated schema migration, `pnpm db:migrate` (search uses a generated `tsvector`, so no `pg_trgm`)
+- [x] DB client: `pg` Pool locally, Neon serverless Pool when the URL is a Neon host
+- [x] `apps/web` Next.js skeleton that boots (`pnpm dev`)
+- [x] Vitest wired in `packages/core`; one smoke test
+- [x] `CLAUDE.md`, README skeleton, `.env.example`, `.gitignore`
+- [x] Verify: fresh DB → `pnpm db:migrate` OK; `pnpm dev` serves; typecheck + lint + test clean → commit
 
 ## Phase 2 — Sources & ingestion (local)
 
-- [ ] `util/http.ts`: UA, 10 s timeout, 2 retries (exp backoff + jitter, honours `Retry-After`), ≤2 concurrent/host, body size cap, conditional GET
-- [ ] `util/robots.ts`: RFC 9309 semantics (4xx → allow, 5xx/unreachable → disallow), 24 h cache
-- [ ] `sources/sources.config.ts` (all sources as data) + `seed` (insert-missing; `--sync` updates url/type/config only)
-- [ ] Fetchers: `rss`, `scrape_list` (Anthropic, Meta AI), `hn` (Algolia + Firebase fallback), `bluesky`, `hf_papers`, `github_trending`, `google_news`, `json_api` (Lobsters, DEV)
-- [ ] `pipeline/canonicalize.ts` (pure) + shortener resolution (≤3 redirects) — heavy unit tests
-- [ ] `jobs/ingest.ts`: due-source selection (60 min cadence 00:00–07:00 IST), per-source run → `source_runs`, conditional-GET validators, upsert by `canonical_url` with aggregator→publisher precedence and engagement merge, 5 failures → auto-disable, per-source daily caps (AWS What's New ≤8/day, HF/GitHub top 10/day)
-- [ ] `scripts/sources-check.ts` (OK/FAIL/SKIP + item counts), `scripts/ingest-once.ts`
-- [ ] Verify live: ≥80 % sources return items, ≥300 articles stored → commit
+- [x] `util/http.ts`: UA, 10 s timeout, 2 retries (exp backoff + jitter, honours `Retry-After`), ≤2 concurrent/host, body size cap, conditional GET
+- [x] `util/robots.ts`: RFC 9309 semantics (4xx → allow, 5xx/unreachable → disallow), 24 h cache
+- [x] `sources/sources.config.ts` (all sources as data) + `seed` (insert-missing; `--sync` updates url/type/config only)
+- [x] Fetchers: `rss`, `scrape_list` (Anthropic, Meta AI), `hn` (Algolia + Firebase fallback), `bluesky`, `hf_papers`, `github_trending`, `google_news`, `json_api` (Lobsters, DEV)
+- [x] `pipeline/canonicalize.ts` (pure) + shortener resolution (≤3 redirects) — heavy unit tests
+- [x] `jobs/ingest.ts`: due-source selection (60 min cadence 00:00–07:00 IST), per-source run → `source_runs`, conditional-GET validators, upsert by `canonical_url` with aggregator→publisher precedence and engagement merge, 5 failures → auto-disable, per-source daily caps (AWS What's New ≤8/day, HF/GitHub top 10/day)
+- [x] `scripts/sources-check.ts` (OK/FAIL/SKIP + item counts), `scripts/ingest-once.ts`
+- [x] Unit tests (listing/Trending/Google News/Bluesky parsers, date helpers, semaphore, `prepareItems`, config sanity) + DB integration tests (`pnpm test:int`: upsert precedence, engagement merge, daily caps, auto-disable)
+- [x] Verify live: ≥80 % sources return items, ≥300 articles stored → commit (2026-12-03: 35/36 sources, 641 articles, 0 failures; a second run got 13× `304 Not Modified`)
 
 ## Phase 3 — Pipeline + LLM layer
 
@@ -98,7 +99,7 @@ Status legend: `[ ]` todo · `[x]` done · `[~]` built but not yet verified live
 
 ## Phase 10 — Hardening & docs
 
-- [ ] Error/empty states sweep, README (setup, env, deploy, costs, ranking, "Operating TechPulse"), `docs/` screenshots + Mermaid architecture
+- [x] Error/empty states sweep, README (setup, env, deploy, costs, ranking, "Operating TechPulse"), `docs/` screenshots + Mermaid architecture
 
 ---
 
@@ -139,7 +140,7 @@ techpulse/
 
 ## Assumptions (decided instead of asking)
 
-Toolchain (checked against npm on 2026-12-03)
+### Toolchain (checked against npm on 2026-12-03)
 
 1. **TypeScript 6.0.x, not 7.x.** TS 7 (native port) is `latest`, but `typescript-eslint` and `eslint-config-next` peer-require `typescript <6.1`.
 2. **ESLint 9.39.x, not 10.** `eslint-plugin-react`, `-import` and `-jsx-a11y` (pulled in by `eslint-config-next`) only support ESLint ≤9.
@@ -147,11 +148,38 @@ Toolchain (checked against npm on 2026-12-03)
 4. **pnpm 12**, pinned via `packageManager`; installed with `npm i -g pnpm` (Node lives in Program Files, so corepack shims would need admin).
 5. `packages/core` ships TypeScript source (no build step); Next.js uses `transpilePackages`, Lambdas are bundled by esbuild, scripts run with `tsx`.
 6. The spec's `packages/core/{db,sources,pipeline,ranking,llm,whatsapp,util}` are kept exactly; extra domain folders (`feed`, `summaries`, `group`, `digest`, `quiz`, `push`, `admin`, `jobs`) hold logic that both the web app and Lambdas call, so handlers stay thin.
+7. **Next.js 15.5, not 16.** Classic Amplify Hosting supports SSR only up to Next 15 (and has no response streaming, so chat gets a buffered fallback).
 
-Data model 7. `sources.id` is an integer identity (so `clusters.source_ids int[]` works as specced); the config's string `id` is stored as `sources.slug` (unique). 8. `clusters.id` is UUID (because `digests.cluster_ids uuid[]`); other tables use bigint identity ids. 9. Extra columns beyond §4, each needed by a spec rule: `clusters.version_source_count` (to know when ≥3 new sources joined), `clusters.classified_at` + `classify_attempts` (to find unclassified clusters / defer failed batches), `clusters.search_text` + generated `search_tsv` (GIN full-text over cluster title + member titles + entities), `clusters.peak_hot_score` (quiz picks the week's top clusters by peak hot score), `articles.hn_item_id` / `bsky_post_uris` inside `engagement` (engagement refresh needs them), `sources.disabled_reason`. 10. A source's "join time" for momentum is `least(fetched_at, published_at)`, so a first backfill run doesn't make every cluster look like it's rising. 11. When the same canonical URL arrives from an aggregator (HN, Lobsters, DEV, Bluesky, Google News) and a publisher, it is one article row: the publisher's metadata and source win, and engagement is merged. Aggregators therefore add engagement, not coverage.
+### Data model
 
-Sources 12. Weights not given in the spec: HN 0.9, Bluesky 0.6, HF Papers 1.0, GitHub Trending 0.9. 13. Default `fetchEveryMinutes`: 20 for news feeds and HN; 60 for lab blogs, scrape_list, HF Papers, GitHub Trending; 30 for Google News; the dispatcher forces ≥60 between 00:00–07:00 IST. 14. Bluesky, when credentials are missing, reports `SKIP` (not a failure, never auto-disabled). 15. Google News redirect links are resolved only by decoding the link payload locally (no calls to Google's internal endpoints); otherwise the Google link is kept and the item clusters by title only. Text is never extracted through Google. 16. robots.txt follows RFC 9309: 4xx → allowed, 5xx/unreachable → disallowed; cached 24 h in memory per process.
+8. `sources.id` is an integer identity (so `clusters.source_ids int[]` works as specced); the config's string `id` is stored as `sources.slug` (unique).
+9. `clusters.id` is UUID (because `digests.cluster_ids uuid[]`); other tables use bigint identity ids.
+10. Extra columns beyond §4, each needed by a spec rule: `clusters.version_source_count` (to know when ≥3 new sources joined), `clusters.classified_at` + `classify_attempts` (to find unclassified clusters and defer failed batches), `clusters.search_text` + generated `search_tsv` (GIN full-text over cluster title, member titles and entities), `clusters.peak_hot_score` (the quiz picks the week's top clusters by peak hot score), `articles.outlet` + `outlet_domain` (who actually published it), HN item ids and Bluesky post URIs inside `engagement` (the engagement refresh needs them), `sources.disabled_reason`.
+11. A source's "join time" for momentum is `least(fetched_at, published_at)`, so a first backfill run doesn't make every cluster look like it's rising.
+12. **"Distinct sources" means distinct outlet domains.** `source_count` counts distinct `articles.outlet_domain`, so TechCrunch + TechCrunch AI are one outlet, while each publisher arriving via Google News counts separately (Google News items carry the publisher from `<source url>`).
+13. **Aggregators add engagement, not coverage.** HN, Bluesky and Lobsters (`config.aggregator`) link to other people's articles. When a publisher article arrives for a link first seen on an aggregator, it is the same row: the publisher's metadata and source win, engagement is merged per platform key, and existing fields are kept when the publisher item lacks them. DEV posts are first-party articles, not aggregator links.
+14. Items without a publish date (GitHub Trending repos) get `published_at` = the time first seen, so ranking never handles nulls.
 
-LLM 17. Without an LLM key the app still works: lexical clustering, source default category, heuristic entities, extractive summaries, share picker on hot score only. Every AI feature degrades rather than fails. 18. Zod 4's built-in `z.toJSONSchema` produces the JSON schema sent to providers; responses are still zod-validated.
+### Sources
 
-Infra 19. Lambdas are bundled by our own esbuild script (pnpm `workspace:` deps break SAM's npm-based esbuild builder); `sam deploy` ships the bundles. 20. Local Postgres is `pgvector/pgvector:pg17` (Neon's default major); production is Neon via the pooled URL. 21. Secrets: `.env.local` at the repo root for every package (Next loads it via `@next/env` from the root); SSM `/techpulse/prod/*` in AWS.
+15. Weights not given in the spec: HN 0.9, Bluesky 0.6, Lobsters 0.7, DEV 0.5, HF Papers 1.0, GitHub Trending 0.9.
+16. Default `fetchEveryMinutes`: 20 for news feeds and HN; 60 for lab blogs, scrape_list, HF Papers and GitHub Trending; 30 for Google News. The dispatcher forces ≥60 between 00:00 and 07:00 IST.
+17. `maxItemsPerRun` keeps the feed's own order (newest-first for RSS, relevance for Google News) and is applied before DB dedupe, so older items beyond the cap are skipped on purpose.
+18. Bluesky, when credentials are missing, reports `SKIP` (not a failure, never auto-disabled).
+19. Google News redirect links are resolved only by decoding the link payload locally (no calls to Google's internal endpoints). Modern ids are opaque, so those items keep the Google link, cluster by title only, and are never text-extracted.
+20. **robots.txt applies to crawled pages**: scrape_list pages, GitHub Trending and article extraction. It follows RFC 9309 (4xx → allowed, 5xx/unreachable → disallowed) and is cached 24 h per process. Feeds and JSON APIs are fetched as feed-reader traffic: Google News' robots.txt disallows `/rss/search` for `*`, but that RSS exists for readers and the spec mandates it. We always send the honest `TechPulseBot/1.0 (+SITE_URL/about)` User-Agent.
+21. **GitHub Trending pages carry no `?since=daily`.** GitHub's robots.txt disallows `/*?since=*`, and `/trending` already defaults to daily.
+22. **VentureBeat AI is seeded disabled.** Its feed answers 429 to our honest User-Agent (2026-12-03), and we don't spoof User-Agents. It can be re-enabled from /admin.
+23. Meta AI's blog server-renders about 10 posts, and the newest was months old on 2026-12-03, so it is usually `EMPTY`. It stays enabled (hourly, cheap) to catch new posts.
+
+### LLM
+
+24. Without an LLM key the app still works: lexical clustering, source default category, heuristic entities, extractive summaries, share picker on hot score only. Every AI feature degrades rather than fails.
+25. Zod 4's built-in `z.toJSONSchema` produces the JSON schema sent to providers; responses are still zod-validated.
+
+### Infra
+
+26. Lambdas are bundled by our own esbuild script (pnpm `workspace:` deps break SAM's npm-based esbuild builder); `sam deploy` ships the bundles.
+27. Local Postgres 18 (`pgvector/pgvector:pg18`, pgvector 0.8.7) on port 5433; create the production Neon project on the same major version. Production uses the pooled URL; migrations use `DATABASE_URL_UNPOOLED`.
+28. Secrets: `.env.local` at the repo root for every package (Next loads it with `process.loadEnvFile` in `next.config.ts`, because `@next/env` only reads `apps/web`); SSM `/techpulse/prod/*` in AWS.
+29. DB integration tests (`*.int.test.ts`) run only against a local `TEST_DATABASE_URL` that differs from `DATABASE_URL`, because they truncate tables.

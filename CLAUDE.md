@@ -43,6 +43,7 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 | Wipe local DB + re-migrate        | `pnpm db:reset` (refuses non-localhost)                                |
 | Web dev server                    | `pnpm dev` → http://localhost:3000                                     |
 | Typecheck / lint / unit tests     | `pnpm typecheck` / `pnpm lint` / `pnpm test` (all three: `pnpm check`) |
+| DB integration tests (DB up)      | `pnpm test:int` (local `TEST_DATABASE_URL` only; truncates tables)     |
 | E2E (Playwright, LLM mocked)      | `pnpm test:e2e`                                                        |
 | Seed sources into DB              | `pnpm seed` (`--sync` to update url/type/config of existing)           |
 | Check every source live           | `pnpm sources:check`                                                   |
@@ -61,7 +62,9 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 - Logging: `getLogger('module')` inside functions (the root logger is swappable; don't create children at module top level).
 - Never serve `articles.content_text`; UI shows headline, outlet, ≤30-word excerpt, AI summaries, link to original.
 - Every LLM call goes through `llm/client.ts` (caps, usage, backoff, zod) and must have a fallback.
-- Tests live next to code as `*.test.ts`; DB integration tests are `*.int.test.ts` and use `TEST_DATABASE_URL`.
+- Tests live next to code as `*.test.ts`; DB integration tests are `*.int.test.ts` and use `TEST_DATABASE_URL` (`test/db.ts#resetDb` between tests). Parser tests use small synthetic fixtures, never saved copies of real pages.
+- Phase gate: `pnpm check` + `pnpm test:int` + a live run (`pnpm sources:check` / `pnpm ingest:once`) before committing.
+- Outbound HTTP only through `util/http.ts` (honest `TechPulseBot` UA, per-host limit, retries). Never spoof a User-Agent or work around a site's 403/429 — disable the source and document it instead.
 - Commits: clear imperative messages; no AI attribution lines.
 
 ## Gotchas
@@ -79,12 +82,22 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 - **OpenAI**: `gpt-5-nano`/`gpt-5-mini` shut down 2026-12-11; defaults are `gpt-6-luna` / `gpt-6.1-terra`.
 - **Bedrock from ap-south-1**: Nova models need an inference profile (`apac.amazon.nova-lite-v1:0`); no Bedrock embedding model offers 768 dims, so Bedrock-only setups cluster lexically unless `EMBEDDING_PROVIDER=gemini|openai`.
 - **Lambda Node 24+ removed callback handlers** — handlers must be `async`.
+- **robots.txt is checked for crawled pages only** (scrape_list, GitHub Trending, article extraction); feeds/JSON APIs are feed-reader traffic (PLAN assumption 20).
+- **cheerio `.text()` glues sibling text** ("Oct 26, 2026Anthropic…"), which breaks `\b` in regexes — use `spacedText()` from `sources/fetchers/scrape-list.ts`.
+- **Vite config files**: import with explicit extensions or not at all (`configLoader: 'native'` warns on extensionless TS imports; `allowImportingTsExtensions` is off).
+- **`tsx -e` / scratch `.ts` files outside a `"type": "module"` package run as CJS** — top-level `await` fails with a TransformError; use `.mts`.
 
 ## Source notes (verified live — see `pnpm sources:check`)
 
 - YourStory: `https://yourstory.com/feed`. ET Tech: `https://economictimes.indiatimes.com/tech/rssfeeds/13357270.cms`.
 - OpenAI's feed is ~1,400 items / 870 KB: capped by `maxAgeHours`. Mint wraps `pubDate` in CDATA.
 - HF Daily Papers: `GET https://huggingface.co/api/daily_papers?date=YYYY-MM-DD&limit=100`; upvotes at `paper.upvotes`.
+- **GitHub Trending**: robots.txt disallows `/*?since=*`; use `/trending`, `/trending/python`, `/trending/typescript` (daily by default).
+- **VentureBeat AI**: 429 to our honest UA (2026-12-03) → seeded `enabled: false`; `pnpm sources:check --only venturebeat-ai` to re-test.
+- **Anthropic /news** (scrape_list): date is `<time>Oct 26, 2026</time>` (no `datetime`) in a header _sibling_ of the item link; category links (`/news/announcements`) match the item pattern but have no heading, so they're not items.
+- **Meta AI /blog** (scrape_list): titles come from `aria-label="Read …"` or plain link text; ~10 posts server-rendered, newest often months old → `EMPTY` is normal.
+- **Google News**: article ids are opaque (no decodable URL) — items keep the Google link with `noExtract`; publisher from `<source url>`. Titles end in " - Publisher".
+- **Bluesky**: needs `BLUESKY_HANDLE` + `BLUESKY_APP_PASSWORD` (app password, not the account password); otherwise `SKIP`.
 
 ## Tuned thresholds
 

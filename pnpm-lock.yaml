@@ -315,6 +315,9 @@ importers:
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@neondatabase/serverless@1.2.2)(@types/pg@8.23.1)(pg@8.23.1)
+      fast-xml-parser:
+        specifier: ^5.12.1
+        version: 5.12.1
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1
