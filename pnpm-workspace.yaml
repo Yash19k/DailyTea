@@ -1,0 +1,27 @@
+packages:
+  - apps/*
+  - packages/*
+  - services/*
+  - scripts
+
+# Amplify Hosting cannot follow pnpm's symlinked store when packaging Next.js SSR,
+# so install a flat (hoisted) node_modules everywhere, locally too.
+nodeLinker: hoisted
+
+# pnpm 12 blocks dependency lifecycle scripts unless listed here.
+allowBuilds:
+  esbuild: true
+  protobufjs: false
+
+# pnpm 12 refuses versions younger than its minimum release age (supply-chain guard);
+# these were pinned on 2026-12-03 when they were only hours old.
+minimumReleaseAgeExclude:
+  - '@aws-sdk/client-bedrock-runtime@3.1184.0'
+  - '@aws-sdk/client-ssm@3.1184.0'
+  - '@aws-sdk/token-providers@3.1184.0'
+  - '@next/eslint-plugin-next@16.5.0'
+  - eslint-config-next@16.5.0
+  - lucide-react@1.86.0
+  - openai@7.68.0
+  - tailwind-merge@3.7.3
+  - vite@8.4.1

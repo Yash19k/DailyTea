@@ -1,0 +1,40 @@
+# deps
+node_modules/
+.pnpm-store/
+
+# env / secrets
+.env
+.env.local
+.env.*.local
+.env.production
+!.env.example
+*.pem
+
+# build output
+.next/
+out/
+dist/
+build/
+.aws-sam/
+*.tsbuildinfo
+next-env.d.ts
+
+# test output
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# wa-bot session state (never commit)
+services/wa-bot/auth/
+services/wa-bot/data/
+
+# misc
+.DS_Store
+Thumbs.db
+*.log
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.turbo/
+tmp/

@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+**/migrations/**
+**/.next/**
+**/dist/**
+**/.aws-sam/**
+**/__snapshots__/**
+SPEC.md

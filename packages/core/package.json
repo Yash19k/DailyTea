@@ -1,0 +1,48 @@
+{
+  "name": "@techpulse/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./env": "./env.ts",
+    "./*": "./*/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx db/migrate.ts",
+    "db:studio": "drizzle-kit studio"
+  },
+  "dependencies": {
+    "@atproto/api": "^0.32.11",
+    "@aws-sdk/client-bedrock-runtime": "^3.1184.0",
+    "@aws-sdk/client-ssm": "^3.1184.0",
+    "@google/genai": "^3.6.1",
+    "@mozilla/readability": "^0.6.0",
+    "@neondatabase/serverless": "^1.2.2",
+    "@rowanmanning/feed-parser": "^2.1.5",
+    "cheerio": "^1.2.0",
+    "drizzle-orm": "^0.45.4",
+    "jsdom": "^31.0.1",
+    "openai": "^7.68.0",
+    "pg": "^8.23.1",
+    "pino": "^10.4.0",
+    "robots-parser": "^3.1.2",
+    "web-push": "^4.0.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
+    "@types/web-push": "^3.6.4",
+    "drizzle-kit": "^0.31.11",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}
