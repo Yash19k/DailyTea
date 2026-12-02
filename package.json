@@ -30,6 +30,7 @@
     "sources:check": "pnpm --filter @techpulse/scripts sources:check",
     "ingest:once": "pnpm --filter @techpulse/scripts ingest:once",
     "calibrate:clusters": "pnpm --filter @techpulse/scripts calibrate:clusters",
+    "report:hot": "pnpm --filter @techpulse/scripts report:hot",
     "job": "pnpm --filter @techpulse/scripts job",
     "gen:vapid": "pnpm --filter @techpulse/scripts gen:vapid",
     "gen:tokens": "pnpm --filter @techpulse/scripts gen:tokens",

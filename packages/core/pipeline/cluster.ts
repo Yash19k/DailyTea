@@ -64,6 +64,8 @@ export interface ClusterCandidate {
   similarity: number | null;
   /** Distinct outlets so far; breaks ties between equally good matches. */
   sourceCount?: number;
+  articleCount?: number;
+  firstSeenAt?: Date;
 }
 
 export type MatchRule = 'semantic' | 'semantic+lexical' | 'lexical';
@@ -207,23 +209,34 @@ export function tsQueryFor(title: string): string | null {
 
 const vectorLiteral = (v: readonly number[]) => `[${v.join(',')}]`;
 
-type Tx = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0];
+export type Tx = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0];
 
-async function findCandidates(
+/** Takes the advisory lock that serializes cluster assignment and merging. */
+export async function lockClustering(tx: Tx): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(${CLUSTER_LOCK_KEY})`);
+}
+
+/**
+ * Clusters updated in the last 72 h that might hold the same story: nearest centroids
+ * plus full-text matches on the headline. `excludeId` leaves out the asking cluster
+ * (the merge pass searches with a cluster's own title and centroid).
+ */
+export async function findCandidates(
   tx: Tx,
-  article: { title: string; embedding: number[] | null },
+  article: { title: string; embedding: number[] | null; excludeId?: string },
   now: Date,
 ): Promise<ClusterCandidate[]> {
   const since = new Date(now.getTime() - CLUSTER_WINDOW_HOURS * 3_600_000);
   const vec = article.embedding ? vectorLiteral(article.embedding) : null;
+  const exclude = article.excludeId ? sql`and c.id <> ${article.excludeId}::uuid` : sql``;
   const ids = new Set<string>();
 
   if (vec) {
     await tx.execute(sql`set local hnsw.iterative_scan = relaxed_order`);
     const { rows } = await tx.execute<{ id: string }>(sql`
-      select id::text as id from clusters
-      where last_updated_at > ${since} and centroid is not null
-      order by centroid <=> ${vec}::vector
+      select c.id::text as id from clusters c
+      where c.last_updated_at > ${since} and c.centroid is not null ${exclude}
+      order by c.centroid <=> ${vec}::vector
       limit ${SEMANTIC_CANDIDATES}`);
     rows.forEach((r) => ids.add(r.id));
   }
@@ -232,7 +245,7 @@ async function findCandidates(
     const { rows } = await tx.execute<{ id: string }>(sql`
       select c.id::text as id
       from clusters c, to_tsquery('english', ${query}) q
-      where c.last_updated_at > ${since} and c.search_tsv @@ q
+      where c.last_updated_at > ${since} and c.search_tsv @@ q ${exclude}
       order by ts_rank(c.search_tsv, q) desc
       limit ${LEXICAL_CANDIDATES}`);
     rows.forEach((r) => ids.add(r.id));
@@ -246,8 +259,11 @@ async function findCandidates(
     similarity: number | null;
     member_titles: string[] | null;
     source_count: number;
+    article_count: number;
+    first_seen_at: Date | string;
   }>(sql`
-    select c.id::text as id, c.title, c.entities, c.source_count,
+    select c.id::text as id, c.title, c.entities, c.source_count, c.article_count,
+      c.first_seen_at,
       case when ${vec}::vector is null or c.centroid is null then null
            else 1 - (c.centroid <=> ${vec}::vector) end as similarity,
       (select array_agg(t.title) from (
@@ -265,13 +281,16 @@ async function findCandidates(
     memberTitles: r.member_titles ?? [],
     similarity: r.similarity === null ? null : Number(r.similarity),
     sourceCount: Number(r.source_count),
+    articleCount: Number(r.article_count),
+    firstSeenAt: new Date(r.first_seen_at),
   }));
 }
 
 /**
  * Recomputes a cluster from its members: representative (content ok → highest source
  * weight → earliest), title, distinct-outlet source_count, source_ids, centroid (mean of
- * member vectors), article_count, earliest_published_at, search_text, and bumps
+ * member vectors), article_count, earliest_published_at, first_seen_at (earliest member
+ * fetch, so merged and re-clustered stories keep their age), search_text, and bumps
  * content_version once ≥3 new outlets joined since the last bump.
  */
 export async function refreshCluster(tx: Tx, clusterId: string, now: Date): Promise<void> {
@@ -291,6 +310,7 @@ export async function refreshCluster(tx: Tx, clusterId: string, now: Date): Prom
              count(distinct coalesce(outlet_domain, 'source:' || source_id))::int as source_count,
              array_agg(distinct source_id) as source_ids,
              min(coalesce(published_at, fetched_at)) as earliest,
+             min(fetched_at) as first_fetched,
              avg(embedding) as centroid,
              string_agg(distinct title, ' · ') as titles
       from m
@@ -302,6 +322,7 @@ export async function refreshCluster(tx: Tx, clusterId: string, now: Date): Prom
       source_count = agg.source_count,
       source_ids = agg.source_ids,
       earliest_published_at = agg.earliest,
+      first_seen_at = least(c.first_seen_at, agg.first_fetched),
       centroid = agg.centroid,
       last_updated_at = ${now},
       content_version = case when agg.source_count - c.version_source_count >= 3
@@ -327,7 +348,7 @@ export async function clusterArticle(
   const now = opts.now ?? new Date();
   const thresholds = opts.thresholds ?? clusterThresholds();
   return getDb().transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(${CLUSTER_LOCK_KEY})`);
+    await lockClustering(tx);
     const [a] = await tx
       .select({
         id: articles.id,

@@ -36,24 +36,25 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 
 ## Commands (run from repo root)
 
-| What                              | Command                                                                    |
-| --------------------------------- | -------------------------------------------------------------------------- |
-| Install                           | `pnpm install`                                                             |
-| Local DB up / down                | `pnpm db:up` / `pnpm db:down`                                              |
-| Migrate (fresh or existing DB)    | `pnpm db:migrate`                                                          |
-| New migration after schema change | `pnpm db:generate` (then commit `packages/core/db/migrations`)             |
-| Wipe local DB + re-migrate        | `pnpm db:reset` (refuses non-localhost)                                    |
-| Web dev server                    | `pnpm dev` → http://localhost:3000                                         |
-| Typecheck / lint / unit tests     | `pnpm typecheck` / `pnpm lint` / `pnpm test` (all three: `pnpm check`)     |
-| DB integration tests (DB up)      | `pnpm test:int` (local `TEST_DATABASE_URL` only; truncates tables)         |
-| E2E (Playwright, LLM mocked)      | `pnpm test:e2e`                                                            |
-| Seed sources into DB              | `pnpm seed` (`--sync` to update url/type/config of existing)               |
-| Check every source live           | `pnpm sources:check`                                                       |
-| Full local ingest + report        | `pnpm ingest:once`                                                         |
-| Inspect cluster thresholds        | `pnpm calibrate:clusters` (`--lexical`; `--recluster` redoes the local DB) |
-| Run any job locally               | `pnpm job <name>` (no name lists the jobs)                                 |
-| Generate tokens / VAPID keys      | `pnpm gen:tokens` / `pnpm gen:vapid --write` (into `.env.local`)           |
-| Deploy jobs (SAM) / web (Amplify) | `pnpm deploy:jobs` / `pnpm deploy:web`                                     |
+| What                              | Command                                                                                        |
+| --------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Install                           | `pnpm install`                                                                                 |
+| Local DB up / down                | `pnpm db:up` / `pnpm db:down`                                                                  |
+| Migrate (fresh or existing DB)    | `pnpm db:migrate`                                                                              |
+| New migration after schema change | `pnpm db:generate` (then commit `packages/core/db/migrations`)                                 |
+| Wipe local DB + re-migrate        | `pnpm db:reset` (refuses non-localhost)                                                        |
+| Web dev server                    | `pnpm dev` → http://localhost:3000                                                             |
+| Typecheck / lint / unit tests     | `pnpm typecheck` / `pnpm lint` / `pnpm test` (all three: `pnpm check`)                         |
+| DB integration tests (DB up)      | `pnpm test:int` (local `TEST_DATABASE_URL` only; truncates tables)                             |
+| E2E (Playwright, LLM mocked)      | `pnpm test:e2e`                                                                                |
+| Seed sources into DB              | `pnpm seed` (`--sync` to update url/type/config of existing)                                   |
+| Check every source live           | `pnpm sources:check`                                                                           |
+| Full local ingest + report        | `pnpm ingest:once`                                                                             |
+| Inspect cluster thresholds        | `pnpm calibrate:clusters` (`--lexical`; `--recluster` redoes the local DB)                     |
+| Run any job locally               | `pnpm job <name>` (no name lists the jobs)                                                     |
+| Re-rank + print top 10 (no fetch) | `pnpm report:hot` (`--engagement` refreshes counts first; `--merge-all` merge-checks all 72 h) |
+| Generate tokens / VAPID keys      | `pnpm gen:tokens` / `pnpm gen:vapid --write` (into `.env.local`)                               |
+| Deploy jobs (SAM) / web (Amplify) | `pnpm deploy:jobs` / `pnpm deploy:web`                                                         |
 
 ## Conventions
 
@@ -89,6 +90,7 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 - **cheerio `.text()` glues sibling text** ("Oct 26, 2026Anthropic…"), which breaks `\b` in regexes — use `spacedText()` from `sources/fetchers/scrape-list.ts`.
 - **Vite config files**: import with explicit extensions or not at all (`configLoader: 'native'` warns on extensionless TS imports; `allowImportingTsExtensions` is off).
 - **`tsx -e` / scratch `.ts` files outside a `"type": "module"` package run as CJS** — top-level `await` fails with a TransformError; use `.mts`.
+- **`db.execute<T>` needs `T` to be a `type` alias**: an `interface` fails the `Record<string, unknown>` constraint (TS2344).
 - **Drizzle column refs in raw subqueries**: in a single-table `db.select()`, `${table.col}` inside a `sql` subquery renders unqualified (`"id"`) and binds to the subquery's own table. Use `db.execute(sql…)` with explicit aliases for correlated subqueries.
 - **pgvector ≥ 0.8** is required: clustering runs `set local hnsw.iterative_scan = relaxed_order` so filtered HNSW queries still return k rows. Keep Neon's pgvector at ≥ 0.8.
 - **`@google/genai` retries only if `retryOptions` is passed** — we don't; `llm/client.ts` owns retries, cooldowns and usage accounting.
@@ -105,7 +107,8 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 - **Anthropic /news** (scrape_list): date is `<time>Oct 26, 2026</time>` (no `datetime`) in a header _sibling_ of the item link; category links (`/news/announcements`) match the item pattern but have no heading, so they're not items.
 - **Meta AI /blog** (scrape_list): titles come from `aria-label="Read …"` or plain link text; ~10 posts server-rendered, newest often months old → `EMPTY` is normal.
 - **Google News**: article ids are opaque (no decodable URL) — items keep the Google link with `noExtract`; publisher from `<source url>` (sometimes a mobile domain such as `m.economictimes.com`: `outletDomain()` maps it). Titles end in " - Publisher", occasionally twice ("… - GSMArena.com news - GSMArena.com").
-- **Bluesky**: needs `BLUESKY_HANDLE` + `BLUESKY_APP_PASSWORD` (app password, not the account password); otherwise `SKIP`.
+- **Bluesky**: needs `BLUESKY_HANDLE` + `BLUESKY_APP_PASSWORD` (app password, not the account password); otherwise `SKIP`. The engagement refresh re-reads known posts with `getPosts` (25 per call).
+- **HN engagement refresh**: one Algolia call per 50 known stories, `search?tags=story,(story_1,…,story_50)`. Comments carry their story's `story_<id>` tag too, so the leading `story` tag (AND) keeps the hits to the stories themselves. Firebase `/item/<id>.json` is the fallback.
 
 ## Tuned thresholds
 
@@ -113,4 +116,8 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 - Lexical mode (2026-12-03, 689 live articles, `pnpm calibrate:clusters --lexical --recluster`): spec rules (Jaccard ≥ 0.5, or ≥ 0.35 with ≥ 2 shared entities) plus two guards (`LEXICAL.minSharedTokens` = 2; no entity conflict). Result: 636 clusters, 53 joins; every pair at Jaccard ≥ 0.55 shares a cluster, and the one pair at 0.50 kept apart is intentional ("Ask HN: Who is hiring?" vs "…wants to be hired?"). Biggest clusters correct: Huang hearing (6 outlets), Huang China chips (5), OpenAI Dots (4), Premji AI fund (4).
   - What the guards/normalization fixed: month/year/"Ask HN" tokens merging monthly HN threads; AWS "Announcing … Aurora PostgreSQL/MySQL (Preview)" template merges; `$1.5 Bn` vs `USD 1.5 billion` splitting one funding story.
   - Known lexical misses (embeddings should catch them): paraphrases below Jaccard 0.35 ("Soket AI launches EKA-1…" / "Soket AI raises $27M…"), syndicated rewrites ("Premji commits $1.5B to venture firm… - Bloomberg"). Known borderline merge: "age and post-quantum cryptography" + "OpenSSH Post-Quantum Cryptography".
-  - Greedy clustering is order-dependent (ties go to the cluster with more outlets); a duplicate-cluster merge pass is planned (PLAN Phase 4).
+  - Greedy clustering is order-dependent (ties go to the cluster with more outlets); the rank job's merge pass folds split stories back together (below).
+- **Hot score** (2026-12-03, 660 live clusters, `pnpm report:hot --engagement --merge-all`): the SPEC §6.1 formula put fresh single-source HN posts on top (a lone article had a raw floor of ≈ 1.1, and `GRAVITY` 1.4 let "newest" beat "covered by 7 outlets"). Tuned (PLAN assumption 37): `raw = max(0, 1.2·ln(outlets) + 0.4·engagement + 0.4·(authority − 1) + 0.5·ln(1 + outlets joined in 2 h after the first))`, `GRAVITY` 0.8; weights in `settings.ranking_weights`.
+  - Result: the top 10 opens with the two 6-outlet Jensen Huang stories (Capitol Hill hearing, chips in China), then big HN threads (NSA post-quantum advisory, WireGuard PQ, secret internal models). Keyless runs classify every HN item as Dev Tools, so off-topic threads ("Warren Buffett has died") rank until Gemini classification is on.
+  - `hot_display` is the percentile among displayed clusters with a positive score (most single posts score 0).
+- **Merge pass** (same run): a whole-cluster merge needs centroids ≥ `CLUSTER_HIGH` or the join rules in **both** directions. The one-way check folded "Huang to appear on Capitol Hill" into the GTC keynote cluster through one CNBC member. With the mutual check: 1 merge on 660 clusters (a Proliance/Omni data-breach story split across two clusters, correct). Known miss: Bloomberg's "Watch Huang…" video stays apart (as a lone article it scores ≈ 0).

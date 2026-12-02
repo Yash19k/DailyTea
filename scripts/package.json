@@ -9,6 +9,7 @@
     "sources:check": "tsx sources-check.ts",
     "ingest:once": "tsx ingest-once.ts",
     "calibrate:clusters": "tsx calibrate-clusters.ts",
+    "report:hot": "tsx hot-report.ts",
     "gen:vapid": "tsx gen-vapid.ts",
     "gen:tokens": "tsx gen-tokens.ts",
     "db:reset": "tsx db-reset.ts",

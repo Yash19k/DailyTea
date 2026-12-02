@@ -122,3 +122,47 @@ export const fetchHackerNews: Fetcher = async ({ source, now, log }) => {
     return { items, warnings: ['algolia unavailable; used Firebase fallback'] };
   }
 };
+
+export interface HnCounts {
+  points: number;
+  comments: number;
+}
+
+/** Stories per Algolia lookup: `tags=story,(story_1,…,story_50)`. */
+const HN_BATCH = 50;
+
+/**
+ * Current points/comments of known stories (engagement refresh, SPEC §5.6): one Algolia
+ * query per 50 ids, falling back to the Firebase item API for a batch Algolia can't serve.
+ * Stories that are gone (dead/deleted) are simply missing from the result.
+ */
+export async function fetchHnCounts(
+  ids: readonly number[],
+): Promise<{ counts: Map<number, HnCounts>; warnings: string[] }> {
+  const counts = new Map<number, HnCounts>();
+  const warnings: string[] = [];
+  for (let i = 0; i < ids.length; i += HN_BATCH) {
+    const batch = ids.slice(i, i + HN_BATCH);
+    try {
+      const tags = `story,(${batch.map((id) => `story_${id}`).join(',')})`;
+      const res = await httpGetJson<{ hits: AlgoliaHit[] }>(
+        `${ALGOLIA}/search?tags=${encodeURIComponent(tags)}&hitsPerPage=${batch.length}` +
+          '&attributesToRetrieve=objectID,points,num_comments&attributesToHighlight=',
+      );
+      for (const h of res.hits) {
+        counts.set(Number(h.objectID), { points: num(h.points), comments: num(h.num_comments) });
+      }
+    } catch {
+      warnings.push(`Algolia lookup failed for ${batch.length} stories; used Firebase`);
+      const items = await mapLimit(batch, 4, (id) =>
+        httpGetJson<FirebaseItem | null>(`${FIREBASE}/item/${id}.json`).catch(() => null),
+      );
+      for (const it of items) {
+        if (it && !it.dead && !it.deleted) {
+          counts.set(it.id, { points: num(it.score), comments: num(it.descendants) });
+        }
+      }
+    }
+  }
+  return { counts, warnings };
+}

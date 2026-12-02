@@ -110,7 +110,7 @@ export const SOURCES: SourceDefinition[] = [
     fetchEveryMinutes: 60,
     maxItemsPerRun: 20,
     // ~1,400 items / 870 KB: only look at the last 3 days.
-    config: { official: true, maxAgeHours: 72 },
+    config: { official: true, org: 'OpenAI', maxAgeHours: 72 },
   }),
   rss(
     'deepmind-blog',
@@ -121,7 +121,7 @@ export const SOURCES: SourceDefinition[] = [
     {
       fetchEveryMinutes: 60,
       maxItemsPerRun: 20,
-      config: { official: true, maxAgeHours: 7 * 24 },
+      config: { official: true, org: 'Google DeepMind', maxAgeHours: 7 * 24 },
     },
   ),
   rss(
@@ -133,23 +133,23 @@ export const SOURCES: SourceDefinition[] = [
     {
       fetchEveryMinutes: 60,
       maxItemsPerRun: 20,
-      config: { official: true, maxAgeHours: 7 * 24 },
+      config: { official: true, org: 'Google', maxAgeHours: 7 * 24 },
     },
   ),
   rss('hf-blog', 'Hugging Face blog', 'https://huggingface.co/blog/feed.xml', 'AI & LLMs', 1.2, {
     fetchEveryMinutes: 60,
     maxItemsPerRun: 20,
-    config: { official: true, maxAgeHours: 7 * 24 },
+    config: { official: true, org: 'Hugging Face', maxAgeHours: 7 * 24 },
   }),
   rss('nvidia-blog', 'NVIDIA blog', 'https://blogs.nvidia.com/feed/', 'Gadgets & Hardware', 1.1, {
     fetchEveryMinutes: 60,
     maxItemsPerRun: 20,
-    config: { official: true, maxAgeHours: 7 * 24 },
+    config: { official: true, org: 'NVIDIA', maxAgeHours: 7 * 24 },
   }),
   rss('github-blog', 'GitHub blog', 'https://github.blog/feed/', 'Dev Tools & Open Source', 1.0, {
     fetchEveryMinutes: 60,
     maxItemsPerRun: 20,
-    config: { official: true, maxAgeHours: 7 * 24 },
+    config: { official: true, org: 'GitHub', maxAgeHours: 7 * 24 },
   }),
   rss(
     'aws-whats-new',
@@ -161,6 +161,7 @@ export const SOURCES: SourceDefinition[] = [
       maxItemsPerRun: 40,
       config: {
         official: true,
+        org: 'AWS',
         maxAgeHours: 48,
         // High volume: keep notable launches only, max 8/day (SPEC §3.2).
         maxPerDay: 8,
@@ -180,7 +181,11 @@ export const SOURCES: SourceDefinition[] = [
     'https://aws.amazon.com/blogs/machine-learning/feed/',
     'Cloud & AWS',
     1.0,
-    { fetchEveryMinutes: 60, maxItemsPerRun: 20, config: { official: true, maxAgeHours: 7 * 24 } },
+    {
+      fetchEveryMinutes: 60,
+      maxItemsPerRun: 20,
+      config: { official: true, org: 'AWS', maxAgeHours: 7 * 24 },
+    },
   ),
 
   // ── India ───────────────────────────────────────────────────────────────────
@@ -222,6 +227,7 @@ export const SOURCES: SourceDefinition[] = [
     maxItemsPerRun: 20,
     config: {
       official: true,
+      org: 'Anthropic',
       brittle: true,
       linkPattern: '^/news/[a-z0-9-]+$',
       maxAgeHours: 14 * 24,
@@ -239,6 +245,7 @@ export const SOURCES: SourceDefinition[] = [
     maxItemsPerRun: 20,
     config: {
       official: true,
+      org: 'Meta AI',
       brittle: true,
       linkPattern: '^/blog/[a-z0-9-]+/?$',
       ariaLabelPrefix: 'Read ',

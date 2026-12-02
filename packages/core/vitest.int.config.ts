@@ -48,6 +48,9 @@ export default defineConfig({
       LLM_DAILY_CALL_CAP: '800',
       CLUSTER_HIGH: '0.86',
       CLUSTER_LOW: '0.78',
+      BREAKING_THRESHOLD: '97',
+      BLUESKY_HANDLE: '',
+      BLUESKY_APP_PASSWORD: '',
     },
   },
 });

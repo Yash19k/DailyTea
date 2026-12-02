@@ -2,16 +2,26 @@
  * `pnpm ingest:once [--only slug,slug] [--no-process]` — integration run against the
  * local DB (SPEC §14): seeds missing sources, fetches every enabled source once, then
  * extracts/embeds/clusters the new articles, classifies clusters (when an LLM is
- * configured) and prints a report: items per source, failures and the biggest clusters
- * with their outlets. (Phase 4 adds the top hot stories with why-hot chips.)
+ * configured), refreshes engagement, merges duplicate clusters and ranks, then prints a
+ * report: items per source, failures, the biggest clusters with their outlets and the
+ * top 10 hot stories with their why-hot chips.
  */
 import './_env';
 import { articles, closeDb, getDb } from '@techpulse/core/db';
-import { processAll, runIngestAll, runJob, summarizeIngest } from '@techpulse/core/jobs';
+import {
+  processAll,
+  refreshEngagement,
+  runIngestAll,
+  runJob,
+  runRank,
+  summarizeIngest,
+  summarizeRank,
+} from '@techpulse/core/jobs';
 import { llmStatus } from '@techpulse/core/llm';
 import { classifyPending } from '@techpulse/core/pipeline';
 import { seedSources } from '@techpulse/core/sources';
 import { sql } from 'drizzle-orm';
+import { printEngagement, printHotReport } from './_hot';
 import { argValue, hasFlag, printTable } from './_table';
 
 const only = argValue('only')
@@ -103,6 +113,13 @@ try {
         from clusters`)
     ).rows;
     console.log(`\n${counts?.clusters ?? 0} clusters · ${counts?.multi ?? 0} with 2+ outlets`);
+
+    console.log('');
+    printEngagement(await runJob('engagement', ({ now }) => refreshEngagement({ now })));
+    const ranked = await runJob('rank', ({ now }) => runRank({ now, mergeSince: 'window' }), {
+      stats: summarizeRank,
+    });
+    printHotReport(ranked);
   }
 } finally {
   await closeDb();

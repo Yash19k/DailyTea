@@ -6,3 +6,6 @@ export { parseListingPage } from './fetchers/scrape-list';
 export { parseTrendingPage } from './fetchers/github-trending';
 export { decodeGoogleNewsUrl, splitGoogleNewsTitle } from './fetchers/google-news';
 export { extractLink } from './fetchers/bluesky';
+export { fetchHnCounts, type HnCounts } from './fetchers/hn';
+export { fetchHfPaperCounts } from './fetchers/hf-papers';
+export { fetchBlueskyPostCounts, type BlueskyPostCounts } from './fetchers/bluesky';

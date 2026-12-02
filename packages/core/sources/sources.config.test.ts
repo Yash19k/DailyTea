@@ -43,6 +43,15 @@ describe('sources.config', () => {
     }
   });
 
+  it('names the organization behind every official source (why-hot chip)', () => {
+    const official = SOURCES.filter((s) => s.config?.official === true);
+    expect(official.length).toBeGreaterThanOrEqual(8);
+    for (const s of official) {
+      expect(typeof s.config?.org, s.id).toBe('string');
+      expect(String(s.config?.org).length, s.id).toBeGreaterThan(1);
+    }
+  });
+
   it('never crawls URLs GitHub robots.txt disallows (/*?since=*)', () => {
     const gh = SOURCES.find((s) => s.type === 'github_trending')!;
     const pages = [gh.url, ...((gh.config?.pages as string[] | undefined) ?? [])];

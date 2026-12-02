@@ -2,16 +2,18 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '../db/client';
 import { settings } from '../db/schema';
+import { DEFAULT_RANKING_WEIGHTS } from '../ranking/hot';
 import { CATEGORIES, DEFAULT_TOPIC_BOOSTS, type Category } from '../shared/categories';
 import { getLogger } from '../util/logger';
 
 /**
- * Admin-editable runtime settings (SPEC §4 `settings`): ranking weights, topic boosts and
- * per-feature LLM caps. Stored values are partial overrides merged over these defaults,
+ * Admin-editable runtime settings (SPEC §4 `settings`): ranking weights (SPEC §6.1), topic
+ * boosts and per-feature LLM caps. Stored values are partial overrides merged over these defaults,
  * so adding a new key never needs a migration. Cached per process for 60 s.
  */
 
 const capInt = z.number().int().min(0).max(100_000);
+const weight = z.number().min(0).max(5);
 
 export const LLM_FEATURES = [
   'embed',
@@ -45,6 +47,13 @@ const SCHEMAS = {
       z.ZodNumber
     >,
   ),
+  ranking_weights: z.object({
+    coverage: weight,
+    engagement: weight,
+    authority: weight,
+    momentum: weight,
+    gravity: z.number().min(0.5).max(3),
+  }),
 };
 
 export type SettingKey = keyof typeof SCHEMAS;
@@ -53,6 +62,7 @@ export type SettingValue<K extends SettingKey> = z.infer<(typeof SCHEMAS)[K]>;
 export const SETTING_DEFAULTS: { [K in SettingKey]: SettingValue<K> } = {
   llm_caps: DEFAULT_LLM_CAPS,
   topic_boosts: DEFAULT_TOPIC_BOOSTS,
+  ranking_weights: { ...DEFAULT_RANKING_WEIGHTS },
 };
 
 const TTL_MS = 60_000;

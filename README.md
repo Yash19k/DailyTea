@@ -54,11 +54,31 @@ Without a key everything still runs: stories are grouped by headline similarity,
 source's category, and entities come from a built-in list. Every LLM call has a daily cap
 (`LLM_DAILY_CALL_CAP` plus per-feature caps) so a bug can't run up a bill.
 
+### Ranking
+
+Every 15 minutes the rank job scores each story from the last 72 hours. Before scoring, it merges stories that ended up split in two. A story scores higher when:
+
+- more different outlets cover it;
+- it has engagement on Hacker News, Bluesky, GitHub Trending, Hugging Face Papers or Lobsters;
+- its outlets are trusted;
+- outlets keep joining it in the last 2 hours.
+
+The score decays with age. A single article with no engagement scores 0, so the top of the feed is always corroborated or discussed. Readers see the score as a 0–100 hot meter: the story's percentile among the last 48 hours' stories. Next to it, up to three chips say why the story is hot ("Covered by 6 sources", "🔥 340 pts · 120 comments on HN", "Rising fast · +3 sources in 2h").
+
+```bash
+pnpm job engagement             # refresh HN / Bluesky / HF Papers counts for stories < 48 h old
+pnpm job rank                   # merge split stories, score, write chips, claim a breaking alert
+pnpm job merge                  # check the whole 72 h window for split stories
+pnpm report:hot                 # re-rank the local DB and print the top 10 with their chips
+```
+
+The weights were tuned on live data (PLAN.md assumption 37). They are stored in the database, so the admin page can change them without a deploy. A breaking-news alert needs a story in the top 3 % that 6 or more outlets cover. At most two go out a day, and none at night (23:00–07:30 IST).
+
 ## Documentation
 
 - [SPEC.md](SPEC.md) — product and technical specification
 - [PLAN.md](PLAN.md) — phases, tasks, assumptions
 - [CLAUDE.md](CLAUDE.md) — stack, commands, conventions, gotchas
 
-Setup for production (AWS SAM + Amplify + Neon), costs, how ranking works, and an
-"Operating TechPulse" guide will be added as those phases land.
+Setup for production (AWS SAM + Amplify + Neon), costs, and an "Operating TechPulse"
+guide will be added as those phases land.

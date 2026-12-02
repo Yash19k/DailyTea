@@ -61,3 +61,27 @@ export const fetchHfPapers: Fetcher = async ({ source, now }) => {
   }));
   return { items: items.filter((i) => i.title) };
 };
+
+/**
+ * Current upvotes/comments of every daily paper listed on the given UTC dates
+ * (engagement refresh). A date the API rejects contributes nothing.
+ */
+export async function fetchHfPaperCounts(
+  baseUrl: string,
+  dates: readonly string[],
+): Promise<Map<string, { upvotes: number; comments: number }>> {
+  const pages = await Promise.all(
+    dates.map((date) =>
+      httpGetJson<DailyPaper[]>(`${baseUrl}?date=${date}&limit=100`).catch(
+        () => [] as DailyPaper[],
+      ),
+    ),
+  );
+  const counts = new Map<string, { upvotes: number; comments: number }>();
+  for (const p of pages.flat()) {
+    if (p?.paper?.id) {
+      counts.set(p.paper.id, { upvotes: num(p.paper.upvotes), comments: num(p.numComments) });
+    }
+  }
+  return counts;
+}

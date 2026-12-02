@@ -49,12 +49,12 @@ Status legend: `[ ]` todo · `[x]` done · `[~]` built but not yet verified live
 
 ## Phase 4 — Ranking
 
-- [ ] `ranking/hot.ts` (SPEC §6.1, weights from `settings`), `ranking/why-hot.ts` (§6.2), percentile `hot_display`
-- [ ] `jobs/engagement.ts` (HN, Bluesky, GitHub, HF refresh; `hot_components.history` ≤12 points)
-- [ ] `jobs/rank.ts` (+ breaking-push hook, quiet hours, ≤2/day)
-- [ ] Duplicate-cluster merge pass before ranking: greedy clustering is order-dependent, so one story can end up in two clusters (seen in Phase 3 when a headline tied between two clusters). Merge pairs that pass the join rules; later phases must re-point summaries, shares and reactions
-- [ ] Unit tests: monotonic in sources, decays with age, penalties, chips
-- [ ] Verify live: printed top 10 is sensible → commit
+- [x] `ranking/hot.ts` (SPEC §6.1 shape, tuned on live data — assumption 37; weights in `settings.ranking_weights`), `ranking/why-hot.ts` (§6.2, ordered by contribution), percentile `hot_display`
+- [x] `jobs/engagement.ts` (HN via batched Algolia lookups, Bluesky `getPosts`, HF Papers; GitHub stars come from the hourly Trending ingest; `hot_components.history` ≤12 points)
+- [x] `jobs/rank.ts`: merge pass → rank → breaking claim (quiet hours, ≤2/IST day, ≤12 h old, at-most-once) → `onBreaking` hook (push sending lands in Phase 8)
+- [x] Duplicate-cluster merge pass before ranking (`pipeline/merge.ts`): centroid ≥ HIGH or join rules both ways; re-points articles, reactions, shares, Top-5 history and digests; `cluster_merges` keeps old story ids resolvable
+- [x] Unit tests (monotonic in sources, decays with age, penalties, boosts, chips + order, breaking rule, merge rules) + DB integration tests (rank job, breaking claims, merges, engagement refresh); `pnpm report:hot`
+- [x] Verify live: printed top 10 is sensible → commit (2026-12-03: 660 clusters ranked; top 10 led by the 6-outlet Huang hearing and Huang China-chips stories, then big HN threads; keyless runs classify every HN item as Dev Tools, so two off-topic HN threads still rank until Gemini classification is on)
 
 ## Phase 5 — Web feed
 
@@ -194,3 +194,55 @@ techpulse/
 34. Outlets with several domains count once: `m.economictimes.com` is the Economic Times (Google News names it as the publisher of some items).
 35. Embedding text for `gemini-embedding-2` is prefixed `task: clustering | query: ` (the model has no `taskType`).
 36. Tests never call real LLM APIs: both Vitest configs force `LLM_PROVIDER=mock` and `EMBEDDING_PROVIDER=mock` and blank the API keys.
+
+### Ranking (Phase 4)
+
+37. **The hot score keeps SPEC §6.1's shape, but its terms and defaults are tuned on live data.** With the spec formula, 657 live clusters ranked fresh single-source posts first (#1 was a 15-point HN post). Every lone article had a raw floor of about 1.1 (`ln 2` coverage plus authority), and `GRAVITY` 1.4 on log-scaled signals let "newest" beat "covered by 7 outlets". Changing weights alone could not remove the floor. Now every term measures evidence beyond the article itself, the way HN's `points − 1` does:
+    - coverage is `ln(outlets)`, so one outlet gives 0;
+    - authority is centred on a neutral source: the score adds `W_AUTHORITY·(authority − 1)`;
+    - momentum leaves out the outlet that broke the story;
+    - `raw` is floored at 0, so a lone article with no engagement scores 0.
+
+    Defaults are `W_COVERAGE` 1.2, `W_ENGAGEMENT` 0.4, `W_AUTHORITY` 0.4, `W_MOMENTUM` 0.5, `GRAVITY` 0.8 (the spec's were 1.0 / 0.8 / 0.4 / 0.5 / 1.4). They are stored in `settings.ranking_weights` and become editable with the admin sliders in Phase 8. A 7-outlet story now stays above a fresh single-outlet post for about 20 h.
+
+38. **`hot_display` is the percentile among displayed clusters with a positive score:** tech-relevant, first seen < 48 h ago, ties ranked low. Every other cluster shows 0. With assumption 37 most single posts score 0, and counting them would inflate every percentile. `BREAKING_THRESHOLD` 97 therefore means the top 3 % of stories that have any signal. Clusters older than 48 h get `hot_display = 0`. Clusters older than the 72 h rank window keep their last `hot_score`.
+39. **Why-hot chip thresholds:**
+    - coverage ≥ 3 outlets;
+    - HN whenever a thread exists;
+    - Bluesky ≥ 10 reposts;
+    - rising ≥ 3 more outlets in 2 h;
+    - GitHub ≥ 20 stars today;
+    - HF Papers ≥ 10 upvotes;
+    - "Just in" under 1 h with ≥ 2 outlets;
+    - group ≥ 2 people.
+
+    "Most significant first" means each signal's share of the hot score under the current weights, with two exceptions: "Your group likes this" always comes first and "Just in" always comes last. The "Official · from {lab}" chip names `config.org` of the highest-weight official member ("from Google DeepMind").
+
+40. **The engagement refresh covers clusters first seen < 48 h ago and only services whose source type is enabled:**
+    - HN: Algolia `tags=story,(story_1,…)` with 50 ids per call, falling back to Firebase item lookups.
+    - Bluesky: `getPosts` for known post URIs, 25 per call. It needs credentials, and counts are never lowered.
+    - HF Papers: the daily-papers API for the last 3 UTC dates.
+
+    GitHub "stars today" is not refreshed by this job, because Trending is a crawled page. The hourly Trending ingest updates it instead (an engagement merge on the existing row). Each run appends one point to `hot_components.history` (sources, HN, Bluesky, stars, upvotes), keeping the last 12.
+
+41. **Breaking alerts add guards to the spec rule:**
+    - the story is ≤ 12 h old, so an older story that crosses the threshold after a quiet night isn't "breaking";
+    - at most one alert per rank run;
+    - claims are at-most-once: an advisory lock, a 72 h lookback of earlier alerts, and `breaking_alerted_at is null` in the update.
+
+    Quiet hours (23:00–07:30 IST) and the limit of 2 per IST day follow SPEC §11.6. If the notifier fails, the claim stands: a missed push is better than a duplicate. Push delivery is wired to the `onBreaking` hook in Phase 8.
+
+42. **The merge pass is conservative**, because it merges whole clusters single-linkage. A cluster merges only if:
+    - the centroids are ≥ `CLUSTER_HIGH` similar, or
+    - the join rules hold in both directions (each headline against the other cluster's titles).
+
+    The one-way check folded "Huang to appear on Capitol Hill" into the GTC keynote cluster through one CNBC member. The kept cluster has more outlets, then more articles, then the earlier first sighting. Each rank run checks clusters updated since the last successful rank run (minus 30 min); `pnpm job merge` checks the whole 72 h window.
+
+43. **What a merge moves:**
+    - articles, reactions (deduplicated per device and emoji), shares, Top-5 history (deduplicated per snapshot) and `digests.cluster_ids`;
+    - the classification, if the kept cluster has none, and the breaking-alert mark.
+
+    The dropped cluster's summaries are deleted, since its content changed. `cluster_merges` maps old ids to the surviving cluster in one hop, so shared `/story/<old-id>` links keep working (Phase 5 redirects).
+
+44. A cluster's `first_seen_at` is the earliest fetch among its members, so re-clustering or merging never makes a story look newer than when we first saw it.
+45. **Cold start:** on a fresh database every cluster is first seen within the last hour or two, so the `first_seen_at − 6h` floor briefly treats week-old articles as 6–8 h old. With assumption 37 they only rank if they carry coverage or engagement, and the effect fades after the first day of ingest.

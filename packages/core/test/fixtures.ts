@@ -1,10 +1,13 @@
 import { getDb } from '../db/client';
 import {
   articles,
+  clusters,
   EMBEDDING_DIMENSIONS,
   sources,
   type Article,
+  type Cluster,
   type NewArticle,
+  type NewCluster,
   type NewSource,
   type Source,
 } from '../db/schema';
@@ -39,6 +42,16 @@ export async function addArticle(
   const [row] = await getDb()
     .insert(articles)
     .values({ sourceId: source.id, url, canonicalUrl: url, outletDomain: domain, ...values })
+    .returning();
+  return row!;
+}
+
+export async function addCluster(
+  values: Partial<NewCluster> & Pick<NewCluster, 'title'>,
+): Promise<Cluster> {
+  const [row] = await getDb()
+    .insert(clusters)
+    .values({ category: 'AI & LLMs', ...values })
     .returning();
   return row!;
 }

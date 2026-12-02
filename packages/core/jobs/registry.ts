@@ -1,6 +1,9 @@
 import { classifyPending } from '../pipeline/classify';
+import { mergeDuplicateClusters } from '../pipeline/merge';
+import { refreshEngagement } from './engagement';
 import { runIngestAll, summarizeIngest } from './ingest';
 import { processAll } from './process';
+import { runRank, summarizeRank } from './rank';
 import type { JobStats } from './runner';
 
 /**
@@ -33,6 +36,20 @@ export const JOBS = {
   classify: job({
     description: 'Batch-classify unclassified clusters (needs an LLM)',
     run: (now) => classifyPending({ now }),
+  }),
+  engagement: job({
+    description: 'Refresh HN / Bluesky / HF counts for clusters < 48 h old',
+    run: (now) => refreshEngagement({ now }),
+  }),
+  rank: job({
+    description: 'Merge duplicate clusters, then hot scores, why-hot chips, breaking alert',
+    run: (now) => runRank({ now }),
+    stats: summarizeRank,
+  }),
+  merge: job({
+    description: 'Check every cluster in the 72 h window for duplicates and merge them',
+    run: (now) => mergeDuplicateClusters({ now }),
+    stats: (r) => ({ checked: r.checked, merged: r.merged }),
   }),
 } satisfies Record<string, JobDefinition>;
 

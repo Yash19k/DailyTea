@@ -171,3 +171,41 @@ export const fetchBluesky: Fetcher = async ({ source, now, log }) => {
   items.sort((a, b) => (b.engagement?.bsky?.likes ?? 0) - (a.engagement?.bsky?.likes ?? 0));
   return { items: items.slice(0, Math.max(source.maxItemsPerRun, 1) * 3), warnings };
 };
+
+export interface BlueskyPostCounts {
+  likes: number;
+  reposts: number;
+  replies: number;
+  quotes: number;
+}
+
+/** getPosts accepts at most 25 URIs per call. */
+const GET_POSTS_BATCH = 25;
+
+/**
+ * Current counts of known posts (engagement refresh, SPEC §5.6). Null when no Bluesky
+ * credentials are configured; posts that were deleted are missing from the map.
+ */
+export async function fetchBlueskyPostCounts(
+  uris: readonly string[],
+  service = 'https://bsky.social',
+): Promise<Map<string, BlueskyPostCounts> | null> {
+  const env = getEnv();
+  if (!env.BLUESKY_HANDLE || !env.BLUESKY_APP_PASSWORD) return null;
+  const counts = new Map<string, BlueskyPostCounts>();
+  if (uris.length === 0) return counts;
+  const agent = new AtpAgent({ service });
+  await agent.login({ identifier: env.BLUESKY_HANDLE, password: env.BLUESKY_APP_PASSWORD });
+  for (let i = 0; i < uris.length; i += GET_POSTS_BATCH) {
+    const res = await agent.app.bsky.feed.getPosts({ uris: uris.slice(i, i + GET_POSTS_BATCH) });
+    for (const post of res.data.posts as PostLike[]) {
+      counts.set(post.uri, {
+        likes: num(post.likeCount),
+        reposts: num(post.repostCount),
+        replies: num(post.replyCount),
+        quotes: num(post.quoteCount),
+      });
+    }
+  }
+  return counts;
+}

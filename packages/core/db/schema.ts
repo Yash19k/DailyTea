@@ -59,6 +59,10 @@ export interface SourceConfigJson {
   maxPerDay?: number;
   /** Ignore items older than this many hours (huge feeds like OpenAI's). */
   maxAgeHours?: number;
+  /** An AI lab's or company's own blog/newsroom ("Official · from {org}" chip). */
+  official?: boolean;
+  /** Display name of the organization behind an official source ("OpenAI"). */
+  org?: string;
 }
 
 export const sources = pgTable('sources', {
@@ -211,6 +215,22 @@ export const clusters = pgTable(
     index('clusters_search_tsv_idx').using('gin', t.searchTsv),
     index('clusters_entities_idx').using('gin', t.entities),
   ],
+);
+
+/**
+ * Clusters folded into another by the duplicate-merge pass. Old story links keep working:
+ * /story/<from_id> redirects to <into_id>. Chains are collapsed to one hop on merge.
+ */
+export const clusterMerges = pgTable(
+  'cluster_merges',
+  {
+    fromId: uuid('from_id').primaryKey(),
+    intoId: uuid('into_id')
+      .notNull()
+      .references(() => clusters.id, { onDelete: 'cascade' }),
+    mergedAt: tstz('merged_at').notNull().defaultNow(),
+  },
+  (t) => [index('cluster_merges_into_idx').on(t.intoId)],
 );
 
 // ─── summaries, picks, sharing, reactions ────────────────────────────────────
@@ -503,6 +523,7 @@ export type Article = typeof articles.$inferSelect;
 export type NewArticle = typeof articles.$inferInsert;
 export type Cluster = typeof clusters.$inferSelect;
 export type NewCluster = typeof clusters.$inferInsert;
+export type ClusterMerge = typeof clusterMerges.$inferSelect;
 export type Summary = typeof summaries.$inferSelect;
 export type TopPick = typeof topPicks.$inferSelect;
 export type Share = typeof shares.$inferSelect;
