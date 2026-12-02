@@ -1,4 +1,5 @@
 import { XMLParser } from 'fast-xml-parser';
+import { outletDomain } from '../../pipeline/canonicalize';
 import { httpGet } from '../../util/http';
 import type { FetchedItem, Fetcher } from '../types';
 import { cleanTitle, isWithinAge, sanitizeDate } from './common';
@@ -45,7 +46,11 @@ export function decodeGoogleNewsUrl(link: string): string | undefined {
   }
 }
 
-/** "Headline - Publisher" → ["Headline", "Publisher"] (publisher must match <source>). */
+/**
+ * "Headline - Publisher" → ["Headline", "Publisher"] (publisher must match <source>).
+ * Pages whose own title already ends in the outlet ("… - GSMArena.com news - GSMArena.com")
+ * lose that second suffix too.
+ */
 export function splitGoogleNewsTitle(
   title: string,
   publisher?: string,
@@ -55,7 +60,13 @@ export function splitGoogleNewsTitle(
   const tail = title.slice(idx + 3).trim();
   if (publisher && tail.toLowerCase() !== publisher.toLowerCase())
     return { headline: title, publisher };
-  return { headline: title.slice(0, idx).trim(), publisher: publisher ?? tail };
+  const name = publisher ?? tail;
+  let headline = title.slice(0, idx).trim();
+  const repeated = /\s[-|–—]\s([^-|–—]+)$/.exec(headline);
+  if (repeated && repeated.index > 0 && repeated[1]!.toLowerCase().includes(name.toLowerCase())) {
+    headline = headline.slice(0, repeated.index).trim();
+  }
+  return { headline, publisher: name };
 }
 
 export const fetchGoogleNews: Fetcher = async ({ source, now }) => {
@@ -84,19 +95,13 @@ export const fetchGoogleNews: Fetcher = async ({ source, now }) => {
     if (!isWithinAge(publishedAt, now, maxAgeHours)) continue;
 
     const decoded = decodeGoogleNewsUrl(it.link);
-    let outletDomain: string | null = null;
-    try {
-      outletDomain = publisherUrl ? new URL(publisherUrl).hostname.replace(/^www\./, '') : null;
-    } catch {
-      outletDomain = null;
-    }
     items.push({
       url: decoded ?? it.link,
       title: cleanTitle(headline),
       excerpt: null,
       publishedAt,
       outlet: publisher ?? null,
-      outletDomain,
+      outletDomain: (publisherUrl && outletDomain(publisherUrl)) || null,
       // Never extract through Google; decoded publisher URLs may be extracted normally.
       noExtract: !decoded,
     });

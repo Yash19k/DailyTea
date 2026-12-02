@@ -35,6 +35,25 @@ DEV, Bluesky and two scraped lab news pages). `pnpm seed` inserts new ones; afte
 and disables sources that keep failing rather than working around blocks. Bluesky needs an app password
 (`BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD`); without it, that source is skipped.
 
+### Pipeline and AI
+
+After ingestion, each new article is processed: the article page is read for internal use
+(never republished), embedded, and grouped with other coverage of the same story; then new
+stories get a category, tags and named entities from the LLM.
+
+```bash
+pnpm job                        # list the jobs
+pnpm job process                # extract → embed → cluster new articles
+pnpm job classify               # label up to 100 unclassified stories (needs an LLM key)
+pnpm calibrate:clusters         # check clustering on live data (see CLAUDE.md "Tuned thresholds")
+```
+
+AI features use Google Gemini by default: create a free API key in
+[Google AI Studio](https://aistudio.google.com/apikey) and set `GEMINI_API_KEY` in `.env.local`.
+Without a key everything still runs: stories are grouped by headline similarity, keep their
+source's category, and entities come from a built-in list. Every LLM call has a daily cap
+(`LLM_DAILY_CALL_CAP` plus per-feature caps) so a bug can't run up a bill.
+
 ## Documentation
 
 - [SPEC.md](SPEC.md) — product and technical specification

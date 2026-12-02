@@ -40,6 +40,14 @@ export default defineConfig({
       DATABASE_URL: testUrl,
       DATABASE_URL_UNPOOLED: testUrl,
       DB_DRIVER: 'pg',
+      // Tests never call real LLM APIs, and don't depend on locally tuned values.
+      LLM_PROVIDER: 'mock',
+      EMBEDDING_PROVIDER: 'mock',
+      GEMINI_API_KEY: '',
+      OPENAI_API_KEY: '',
+      LLM_DAILY_CALL_CAP: '800',
+      CLUSTER_HIGH: '0.86',
+      CLUSTER_LOW: '0.78',
     },
   },
 });

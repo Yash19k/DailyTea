@@ -1,14 +1,18 @@
 /**
- * `pnpm ingest:once [--only slug,slug]` — integration run against the local DB:
- * seeds missing sources, fetches every enabled source once, then prints a report.
- * (Later phases append processing, clustering and ranking to the same run.)
+ * `pnpm ingest:once [--only slug,slug] [--no-process]` — integration run against the
+ * local DB (SPEC §14): seeds missing sources, fetches every enabled source once, then
+ * extracts/embeds/clusters the new articles, classifies clusters (when an LLM is
+ * configured) and prints a report: items per source, failures and the biggest clusters
+ * with their outlets. (Phase 4 adds the top hot stories with why-hot chips.)
  */
 import './_env';
-import { closeDb, getDb, articles } from '@techpulse/core/db';
-import { runIngestAll, runJob, summarizeIngest } from '@techpulse/core/jobs';
+import { articles, closeDb, getDb } from '@techpulse/core/db';
+import { processAll, runIngestAll, runJob, summarizeIngest } from '@techpulse/core/jobs';
+import { llmStatus } from '@techpulse/core/llm';
+import { classifyPending } from '@techpulse/core/pipeline';
 import { seedSources } from '@techpulse/core/sources';
 import { sql } from 'drizzle-orm';
-import { argValue, printTable } from './_table';
+import { argValue, hasFlag, printTable } from './_table';
 
 const only = argValue('only')
   ?.split(',')
@@ -21,9 +25,7 @@ try {
   const ingest = await runJob(
     'ingest-once',
     () => runIngestAll({ slugs: only, force: !only, concurrency: 5 }),
-    {
-      stats: (res) => summarizeIngest(res.results),
-    },
+    { stats: (res) => summarizeIngest(res.results) },
   );
 
   console.log('\n── Ingest report ──────────────────────────────────────────────');
@@ -45,14 +47,63 @@ try {
   const failed = ingest.results.filter((r) => r.status === 'error');
   const withItems = ingest.results.filter((r) => r.itemsFound > 0).length;
   const considered = ingest.results.filter((r) => r.status !== 'skipped').length;
-
-  const [{ total } = { total: 0 }] = await getDb()
+  const db = getDb();
+  const [{ total } = { total: 0 }] = await db
     .select({ total: sql<number>`count(*)::int` })
     .from(articles);
   console.log(
     `\n${withItems}/${considered} sources returned items · ${ingest.newArticleIds.length} new articles this run · ${total} articles in DB · ${failed.length} failures`,
   );
   for (const f of failed) console.log(`  ✖ ${f.slug}: ${f.error}`);
+
+  if (!hasFlag('no-process')) {
+    const status = llmStatus();
+    console.log(
+      `\nLLM: ${status.provider ?? 'none'} · embeddings: ${status.embeddingProvider ?? 'none (lexical clustering)'}`,
+    );
+    const processed = await runJob('process', ({ now }) => processAll({ now }));
+    console.log('── Pipeline ───────────────────────────────────────────────────');
+    console.log(
+      `processed ${processed.articles} · extracted ${JSON.stringify(processed.extracted)} · embedded ${processed.embedded}${processed.embedSkipped ? ` (skipped: ${processed.embedSkipped})` : ''} · clusters created ${processed.created} · joined ${processed.joined} · failed ${processed.failed}`,
+    );
+    const classified = await runJob('classify', ({ now }) =>
+      classifyPending({ now, maxBatches: 20 }),
+    );
+    console.log(
+      classified.skipped
+        ? `classification skipped: ${classified.skipped}`
+        : `classified ${classified.classified} clusters in ${classified.batches} batches (${classified.deferred} deferred, ${classified.hidden} hidden as not tech)${classified.stoppedReason ? ` · stopped: ${classified.stoppedReason}` : ''}`,
+    );
+
+    // Explicit aliases: inside a drizzle subquery `${clusters.id}` renders as a bare "id",
+    // which would bind to articles.id.
+    const { rows: biggest } = await db.execute<{
+      title: string;
+      category: string;
+      source_count: number;
+      article_count: number;
+      outlets: string | null;
+    }>(sql`
+      select c.title, c.category, c.source_count, c.article_count,
+        (select string_agg(distinct coalesce(a.outlet, a.outlet_domain), ', ')
+           from articles a where a.cluster_id = c.id) as outlets
+      from clusters c
+      order by c.source_count desc, c.article_count desc, c.last_updated_at desc
+      limit 10`);
+    console.log('\n── 10 biggest clusters ────────────────────────────────────────');
+    printTable(
+      ['SRC', 'ART', 'CATEGORY', 'TITLE', 'OUTLETS'],
+      biggest.map((c) => [c.source_count, c.article_count, c.category, c.title, c.outlets ?? '']),
+      64,
+    );
+    const [counts] = (
+      await db.execute<{ clusters: number; multi: number }>(sql`
+        select count(*)::int as clusters,
+               count(*) filter (where source_count > 1)::int as multi
+        from clusters`)
+    ).rows;
+    console.log(`\n${counts?.clusters ?? 0} clusters · ${counts?.multi ?? 0} with 2+ outlets`);
+  }
 } finally {
   await closeDb();
 }

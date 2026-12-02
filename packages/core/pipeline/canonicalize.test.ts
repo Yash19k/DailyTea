@@ -108,7 +108,11 @@ describe('isShortener / outletDomain', () => {
 
   it('derives the outlet domain', () => {
     expect(outletDomain('https://www.techcrunch.com/x')).toBe('techcrunch.com');
-    expect(outletDomain('https://m.economictimes.com/x')).toBe('economictimes.com');
+    expect(outletDomain('https://m.economictimes.com/x')).toBe('economictimes.indiatimes.com');
+    expect(outletDomain('https://economictimes.indiatimes.com/tech/x')).toBe(
+      'economictimes.indiatimes.com',
+    );
+    expect(outletDomain('https://m.livemint.com/x')).toBe('livemint.com');
     expect(outletDomain('nope')).toBeUndefined();
   });
 });

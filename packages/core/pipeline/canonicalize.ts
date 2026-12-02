@@ -193,10 +193,20 @@ export async function canonicalize(
   return canonical ? { url: resolved, canonical } : undefined;
 }
 
+/**
+ * Outlets that publish under more than one domain, so they count once as a source.
+ * (Google News names the Economic Times' mobile domain as the publisher of some items.)
+ */
+const OUTLET_DOMAIN_ALIASES: Record<string, string> = {
+  'economictimes.com': 'economictimes.indiatimes.com',
+  'timesofindia.com': 'timesofindia.indiatimes.com',
+};
+
 /** Outlet domain used for "distinct sources" counting and favicons. */
 export function outletDomain(url: string): string | undefined {
   try {
-    return normalizeHost(new URL(url).hostname);
+    const host = normalizeHost(new URL(url).hostname);
+    return OUTLET_DOMAIN_ALIASES[host] ?? host;
   } catch {
     return undefined;
   }

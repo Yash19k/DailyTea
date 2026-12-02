@@ -36,22 +36,23 @@ Status legend: `[ ]` todo · `[x]` done · `[~]` built but not yet verified live
 
 ## Phase 3 — Pipeline + LLM layer
 
-- [ ] `llm/types.ts` `LLMProvider` (generateJson, generateText, streamText, embed)
-- [ ] `llm/gemini.ts` (`@google/genai`), `llm/mock.ts` (tests/e2e)
-- [ ] `llm/client.ts`: provider selection, daily + per-feature caps (`llm_usage`, `settings`), backoff on 429/5xx (≤3 tries), JSON → zod → one retry, `LLMUnavailableError` for fallbacks
-- [ ] `pipeline/extract.ts` (Readability + jsdom, robots, paywall detection, 20 k cap, never via Google/Bluesky/HN)
-- [ ] `pipeline/embed.ts` (batched; null on failure)
-- [ ] `pipeline/lexical.ts` (stopwords, tokens, Jaccard, heuristic entities, alias map)
-- [ ] `pipeline/cluster.ts` (URL match → semantic/lexical rules → centroid/source_count/content_version/representative)
-- [ ] `pipeline/classify.ts` (20/call, zod, retry once, defer batch on failure, entity canonicalization)
-- [ ] `scripts/calibrate-clusters.ts`; fixtures-based clustering tests
-- [ ] Verify live: 10 biggest clusters look right; thresholds tuned → CLAUDE.md → commit
+- [x] `llm/types.ts`: provider-neutral `LLMProvider` (generate + optional stream) and `EmbeddingProvider`, typed `ProviderError` kinds
+- [~] `llm/gemini.ts` (`@google/genai`: JSON-schema output, thinking levels, timeouts, one Content per embedded text): built and unit-checked, not yet run live (needs `GEMINI_API_KEY`). `llm/mock.ts`: deterministic provider + hashed bag-of-words embeddings for tests/e2e/keyless runs
+- [x] `llm/client.ts`: provider selection, daily + per-feature caps (`llm_usage`, `settings.llm_caps`), ≤3 tries with backoff on 429/5xx, cooldowns after quota/rate-limit/auth errors, JSON → zod → one corrective retry, `LLMUnavailableError` for fallbacks; `settings/` (admin overrides merged over defaults, 60 s cache)
+- [x] `pipeline/extract.ts` (Readability + jsdom, robots, paywall markers + JSON-LD, 20 k cap, never via Google/Bluesky/HN)
+- [x] `pipeline/embed.ts` (batched; null on failure)
+- [x] `pipeline/lexical.ts` (stopwords incl. months/years/boilerplate, amount normalization, Porter stems, Jaccard, curated entity alias + affiliation maps)
+- [x] `pipeline/cluster.ts` (semantic/lexical rules + shared-token and entity-conflict guards, advisory lock, centroid/source_count/content_version/representative)
+- [x] `pipeline/classify.ts` (20/call, zod, retry once, defer batch on failure, entity canonicalization)
+- [x] `jobs/process.ts` (extract → embed → cluster), `pnpm job <name>`, `scripts/calibrate-clusters.ts` (+ local `--recluster`); unit tests (lexical, rules, extraction, JSON) + DB integration tests (client caps/retries/cooldowns, settings, clustering, classification, process)
+- [~] Verify live: lexical clustering tuned on 689 live articles (biggest clusters correct, see CLAUDE.md "Tuned thresholds") → commit. Semantic thresholds and live classification wait for `GEMINI_API_KEY`
 
 ## Phase 4 — Ranking
 
 - [ ] `ranking/hot.ts` (SPEC §6.1, weights from `settings`), `ranking/why-hot.ts` (§6.2), percentile `hot_display`
 - [ ] `jobs/engagement.ts` (HN, Bluesky, GitHub, HF refresh; `hot_components.history` ≤12 points)
 - [ ] `jobs/rank.ts` (+ breaking-push hook, quiet hours, ≤2/day)
+- [ ] Duplicate-cluster merge pass before ranking: greedy clustering is order-dependent, so one story can end up in two clusters (seen in Phase 3 when a headline tied between two clusters). Merge pairs that pass the join rules; later phases must re-point summaries, shares and reactions
 - [ ] Unit tests: monotonic in sources, decays with age, penalties, chips
 - [ ] Verify live: printed top 10 is sensible → commit
 
@@ -99,7 +100,7 @@ Status legend: `[ ]` todo · `[x]` done · `[~]` built but not yet verified live
 
 ## Phase 10 — Hardening & docs
 
-- [x] Error/empty states sweep, README (setup, env, deploy, costs, ranking, "Operating TechPulse"), `docs/` screenshots + Mermaid architecture
+- [ ] Error/empty states sweep, README (setup, env, deploy, costs, ranking, "Operating TechPulse"), `docs/` screenshots + Mermaid architecture
 
 ---
 
@@ -183,3 +184,13 @@ techpulse/
 27. Local Postgres 18 (`pgvector/pgvector:pg18`, pgvector 0.8.7) on port 5433; create the production Neon project on the same major version. Production uses the pooled URL; migrations use `DATABASE_URL_UNPOOLED`.
 28. Secrets: `.env.local` at the repo root for every package (Next loads it with `process.loadEnvFile` in `next.config.ts`, because `@next/env` only reads `apps/web`); SSM `/techpulse/prod/*` in AWS.
 29. DB integration tests (`*.int.test.ts`) run only against a local `TEST_DATABASE_URL` that differs from `DATABASE_URL`, because they truncate tables.
+
+### Pipeline (Phase 3)
+
+30. **Two guards on every lexical clustering decision**, calibrated on live data (SPEC §5.4 says the numbers are starting points): a Jaccard match needs ≥ 2 shared title tokens, and headlines naming different known entities with none in common never match lexically. People and products count as their company ("Jensen Huang" ~ Nvidia, "ChatGPT" ~ OpenAI). A semantic match ≥ `CLUSTER_HIGH` is never vetoed.
+31. **Title tokens** drop English stopwords plus template words that recur across unrelated headlines: months, years, quarters, "Ask/Show HN", press-release boilerplate ("Announcing … (Preview)"), wire-service credits and currency codes. Amounts are normalized ("$1.5B" = "USD 1.5 bn" = "1.5 billion"), and words are Porter-stemmed (`stemmer` package) so tenses match. News verbs (launch, unveil, roll out) are kept.
+32. When two clusters match an article equally well, it joins the one more outlets already cover.
+33. Extraction status: HTTP 402 → `paywalled`; 401/403/405/406/429/451 → `blocked` (bot filtering, never retried around); under 140 readable chars → `failed` (page chrome, not a teaser); under 600 chars, paywall markers or `isAccessibleForFree:false` → `paywalled`.
+34. Outlets with several domains count once: `m.economictimes.com` is the Economic Times (Google News names it as the publisher of some items).
+35. Embedding text for `gemini-embedding-2` is prefixed `task: clustering | query: ` (the model has no `taskType`).
+36. Tests never call real LLM APIs: both Vitest configs force `LLM_PROVIDER=mock` and `EMBEDDING_PROVIDER=mock` and blank the API keys.

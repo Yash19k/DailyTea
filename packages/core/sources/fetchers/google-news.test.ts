@@ -56,6 +56,19 @@ describe('splitGoogleNewsTitle', () => {
     });
   });
 
+  it('drops a second suffix that repeats the outlet name', () => {
+    expect(
+      splitGoogleNewsTitle(
+        'Phone X gets an update - Gadgetsite.com news - Gadgetsite.com',
+        'Gadgetsite.com',
+      ),
+    ).toEqual({ headline: 'Phone X gets an update', publisher: 'Gadgetsite.com' });
+    // …but not a dash clause that merely precedes the publisher.
+    expect(
+      splitGoogleNewsTitle('Self-driving - the next decade - Reuters', 'Reuters').headline,
+    ).toBe('Self-driving - the next decade');
+  });
+
   it('infers the publisher from the tail when <source> is missing', () => {
     expect(splitGoogleNewsTitle('Startup raises $10M - Inc42')).toEqual({
       headline: 'Startup raises $10M',

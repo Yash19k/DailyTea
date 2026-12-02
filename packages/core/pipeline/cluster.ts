@@ -1,0 +1,389 @@
+import { eq, sql } from 'drizzle-orm';
+import { getDb } from '../db/client';
+import { articles, clusters, sources } from '../db/schema';
+import { getEnv } from '../env';
+import { NotFoundError } from '../util/errors';
+import {
+  affiliatedKeys,
+  extractEntities,
+  intersectionSize,
+  normalizeEntities,
+  sharedEntityCount,
+  titleTokens,
+  titleWords,
+} from './lexical';
+
+/**
+ * Story clustering (SPEC §5.4). Each article joins the best matching cluster updated in
+ * the last 72 h, or starts a new one:
+ *  a. same canonical URL → same article row already (ingest dedupes), so same cluster;
+ *  b. semantic: sim ≥ HIGH joins; LOW ≤ sim < HIGH joins only if title Jaccard ≥ 0.35
+ *     or ≥ 2 shared entities;
+ *  c. lexical-only (article or cluster has no vector): Jaccard ≥ 0.5, or ≥ 0.35 with
+ *     ≥ 2 shared entities.
+ * Two guards (calibrated on live data, see CLAUDE.md "Tuned thresholds") apply to every
+ * lexical decision: a Jaccard match needs ≥ 2 shared title tokens (one-word overlaps of
+ * short headlines are noise), and headlines that name different known entities and none
+ * in common ("Anthropic raises $1B" / "Mistral raises $1B") never match lexically —
+ * people and products count as their company ("Jensen Huang" ~ "Nvidia").
+ * Then centroid, distinct-outlet source_count, representative, title and content_version
+ * are recomputed from the members. Assignment runs under an advisory lock so parallel
+ * workers can't create twin clusters for the same story.
+ */
+
+export const CLUSTER_WINDOW_HOURS = 72;
+const SEMANTIC_CANDIDATES = 5;
+const LEXICAL_CANDIDATES = 15;
+const MEMBER_TITLES = 5;
+const MAX_QUERY_WORDS = 12;
+const CLUSTER_LOCK_KEY = 7_420_001;
+/** Lexical rule constants (SPEC §5.4 + the shared-token guard). */
+export const LEXICAL = {
+  joinJaccard: 0.5,
+  assistJaccard: 0.35,
+  assistEntities: 2,
+  minSharedTokens: 2,
+} as const;
+
+export interface ClusterThresholds {
+  high: number;
+  low: number;
+}
+
+export function clusterThresholds(): ClusterThresholds {
+  const env = getEnv();
+  return { high: env.CLUSTER_HIGH, low: env.CLUSTER_LOW };
+}
+
+export interface ClusterCandidate {
+  id: string;
+  title: string;
+  entities: string[];
+  memberTitles: string[];
+  /** Cosine similarity to the centroid; null when the article or cluster has no vector. */
+  similarity: number | null;
+  /** Distinct outlets so far; breaks ties between equally good matches. */
+  sourceCount?: number;
+}
+
+export type MatchRule = 'semantic' | 'semantic+lexical' | 'lexical';
+
+export interface MatchDecision {
+  clusterId: string;
+  rule: MatchRule;
+  similarity: number | null;
+  jaccard: number;
+  sharedEntities: number;
+}
+
+/** Bounded memo for per-title work that repeats across candidate comparisons. */
+function memo<T>(fn: (s: string) => T, max = 5_000): (s: string) => T {
+  const cache = new Map<string, T>();
+  return (s) => {
+    let v = cache.get(s);
+    if (v === undefined) {
+      if (cache.size >= max) cache.clear();
+      v = fn(s);
+      cache.set(s, v);
+    }
+    return v;
+  };
+}
+const tokensOf: (title: string) => ReadonlySet<string> = memo(titleTokens);
+const titleEntitiesOf: (title: string) => readonly string[] = memo(extractEntities);
+
+export interface LexicalSignals {
+  /** Best title-token Jaccard against the cluster's titles. */
+  jaccard: number;
+  /** Shared title tokens behind that best Jaccard. */
+  sharedTokens: number;
+  /** Shared named entities (article title + excerpt vs cluster entities + titles). */
+  sharedEntities: number;
+  /** Both headlines name known entities, but none in common. */
+  entityConflict: boolean;
+}
+
+/** Lexical evidence that an article belongs with a cluster (its title + member titles). */
+export function lexicalSignals(
+  article: { title: string; excerpt?: string | null },
+  cluster: { titles: readonly string[]; entities?: readonly string[] },
+): LexicalSignals {
+  const tokens = tokensOf(article.title);
+  let best = 0;
+  let sharedTokens = 0;
+  for (const title of cluster.titles) {
+    const other = tokensOf(title);
+    const inter = intersectionSize(tokens, other);
+    const union = tokens.size + other.size - inter;
+    const j = union ? inter / union : 0;
+    if (j > best || (j === best && inter > sharedTokens)) {
+      best = j;
+      sharedTokens = inter;
+    }
+  }
+  const clusterEntities = [...(cluster.entities ?? []), ...cluster.titles.flatMap(titleEntitiesOf)];
+  const articleText = `${article.title}\n${article.excerpt ?? ''}`;
+  const sharedEntities = sharedEntityCount(extractEntities(articleText), clusterEntities);
+  // Conflict: both sides name known subjects and no subject (or its owner) is shared.
+  const ownTitleEntities = titleEntitiesOf(article.title);
+  let entityConflict = false;
+  if (ownTitleEntities.length > 0 && clusterEntities.length > 0) {
+    const theirs = affiliatedKeys(clusterEntities);
+    entityConflict = ![...affiliatedKeys(ownTitleEntities)].some((k) => theirs.has(k));
+  }
+  return { jaccard: best, sharedTokens, sharedEntities, entityConflict };
+}
+
+/** SPEC §5.4 rules plus the two guards; null means "not the same story". */
+export function matchRule(
+  s: LexicalSignals,
+  similarity: number | null,
+  t: ClusterThresholds,
+): MatchRule | null {
+  const tokensOk = s.sharedTokens >= LEXICAL.minSharedTokens && !s.entityConflict;
+  const entitiesOk = s.sharedEntities >= LEXICAL.assistEntities && !s.entityConflict;
+  if (similarity !== null) {
+    if (similarity >= t.high) return 'semantic';
+    if (similarity >= t.low && ((tokensOk && s.jaccard >= LEXICAL.assistJaccard) || entitiesOk)) {
+      return 'semantic+lexical';
+    }
+    return null;
+  }
+  if (!tokensOk) return null;
+  if (s.jaccard >= LEXICAL.joinJaccard) return 'lexical';
+  if (s.jaccard >= LEXICAL.assistJaccard && entitiesOk) return 'lexical';
+  return null;
+}
+
+/** Pure rule application: the best passing candidate, or null (→ new cluster). */
+export function chooseCluster(
+  article: { title: string; excerpt?: string | null; hasEmbedding: boolean },
+  candidates: readonly ClusterCandidate[],
+  t: ClusterThresholds,
+): MatchDecision | null {
+  let best: (MatchDecision & { score: number; sources: number }) | null = null;
+  for (const c of candidates) {
+    const signals = lexicalSignals(article, {
+      titles: [c.title, ...c.memberTitles],
+      entities: c.entities,
+    });
+    const similarity = article.hasEmbedding ? c.similarity : null;
+    const rule = matchRule(signals, similarity, t);
+    if (!rule) continue;
+    // Semantic matches outrank lexical ones; among lexical ones the higher Jaccard wins;
+    // an exact tie goes to the cluster more outlets already cover.
+    const score = similarity !== null ? 1 + similarity : signals.jaccard;
+    const sources = c.sourceCount ?? 1;
+    if (!best || score > best.score || (score === best.score && sources > best.sources)) {
+      best = {
+        clusterId: c.id,
+        rule,
+        similarity,
+        jaccard: signals.jaccard,
+        sharedEntities: signals.sharedEntities,
+        score,
+        sources,
+      };
+    }
+  }
+  if (!best) return null;
+  const { score: _score, sources: _sources, ...decision } = best;
+  return decision;
+}
+
+/**
+ * OR-query of headline words for the full-text candidate search. Words stay unstemmed:
+ * to_tsquery('english', …) stems them the same way search_tsv was built.
+ */
+export function tsQueryFor(title: string): string | null {
+  const words = new Set<string>();
+  for (const word of titleWords(title)) {
+    for (const part of word.split(/[^a-z0-9]+/)) {
+      if (part.length >= 2 && words.size < MAX_QUERY_WORDS) words.add(part);
+    }
+  }
+  return words.size ? [...words].join(' | ') : null;
+}
+
+const vectorLiteral = (v: readonly number[]) => `[${v.join(',')}]`;
+
+type Tx = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0];
+
+async function findCandidates(
+  tx: Tx,
+  article: { title: string; embedding: number[] | null },
+  now: Date,
+): Promise<ClusterCandidate[]> {
+  const since = new Date(now.getTime() - CLUSTER_WINDOW_HOURS * 3_600_000);
+  const vec = article.embedding ? vectorLiteral(article.embedding) : null;
+  const ids = new Set<string>();
+
+  if (vec) {
+    await tx.execute(sql`set local hnsw.iterative_scan = relaxed_order`);
+    const { rows } = await tx.execute<{ id: string }>(sql`
+      select id::text as id from clusters
+      where last_updated_at > ${since} and centroid is not null
+      order by centroid <=> ${vec}::vector
+      limit ${SEMANTIC_CANDIDATES}`);
+    rows.forEach((r) => ids.add(r.id));
+  }
+  const query = tsQueryFor(article.title);
+  if (query) {
+    const { rows } = await tx.execute<{ id: string }>(sql`
+      select c.id::text as id
+      from clusters c, to_tsquery('english', ${query}) q
+      where c.last_updated_at > ${since} and c.search_tsv @@ q
+      order by ts_rank(c.search_tsv, q) desc
+      limit ${LEXICAL_CANDIDATES}`);
+    rows.forEach((r) => ids.add(r.id));
+  }
+  if (ids.size === 0) return [];
+
+  const { rows } = await tx.execute<{
+    id: string;
+    title: string;
+    entities: string[];
+    similarity: number | null;
+    member_titles: string[] | null;
+    source_count: number;
+  }>(sql`
+    select c.id::text as id, c.title, c.entities, c.source_count,
+      case when ${vec}::vector is null or c.centroid is null then null
+           else 1 - (c.centroid <=> ${vec}::vector) end as similarity,
+      (select array_agg(t.title) from (
+         select a.title from articles a where a.cluster_id = c.id
+         order by a.fetched_at desc limit ${MEMBER_TITLES}) t) as member_titles
+    from clusters c
+    where c.id in (${sql.join(
+      [...ids].map((id) => sql`${id}::uuid`),
+      sql`, `,
+    )})`);
+  return rows.map((r) => ({
+    id: r.id,
+    title: r.title,
+    entities: r.entities ?? [],
+    memberTitles: r.member_titles ?? [],
+    similarity: r.similarity === null ? null : Number(r.similarity),
+    sourceCount: Number(r.source_count),
+  }));
+}
+
+/**
+ * Recomputes a cluster from its members: representative (content ok → highest source
+ * weight → earliest), title, distinct-outlet source_count, source_ids, centroid (mean of
+ * member vectors), article_count, earliest_published_at, search_text, and bumps
+ * content_version once ≥3 new outlets joined since the last bump.
+ */
+export async function refreshCluster(tx: Tx, clusterId: string, now: Date): Promise<void> {
+  await tx.execute(sql`
+    with m as (
+      select a.id, a.source_id, a.outlet_domain, a.title, a.published_at, a.fetched_at,
+             a.embedding, a.content_status, s.weight
+      from articles a join sources s on s.id = a.source_id
+      where a.cluster_id = ${clusterId}::uuid
+    ), rep as (
+      select id, title from m
+      order by (content_status = 'ok') desc, weight desc,
+               coalesce(published_at, fetched_at) asc, id asc
+      limit 1
+    ), agg as (
+      select count(*)::int as article_count,
+             count(distinct coalesce(outlet_domain, 'source:' || source_id))::int as source_count,
+             array_agg(distinct source_id) as source_ids,
+             min(coalesce(published_at, fetched_at)) as earliest,
+             avg(embedding) as centroid,
+             string_agg(distinct title, ' · ') as titles
+      from m
+    )
+    update clusters c set
+      representative_article_id = rep.id,
+      title = rep.title,
+      article_count = agg.article_count,
+      source_count = agg.source_count,
+      source_ids = agg.source_ids,
+      earliest_published_at = agg.earliest,
+      centroid = agg.centroid,
+      last_updated_at = ${now},
+      content_version = case when agg.source_count - c.version_source_count >= 3
+                             then c.content_version + 1 else c.content_version end,
+      version_source_count = case when agg.source_count - c.version_source_count >= 3
+                                  then agg.source_count else c.version_source_count end,
+      search_text = left(concat_ws(' ', rep.title, agg.titles, array_to_string(c.entities, ' ')), 4000)
+    from agg, rep
+    where c.id = ${clusterId}::uuid`);
+}
+
+export interface ClusterOutcome {
+  clusterId: string;
+  action: 'created' | 'joined' | 'existing';
+  decision?: MatchDecision;
+}
+
+/** Assigns one article to a cluster (idempotent: already-clustered articles are skipped). */
+export async function clusterArticle(
+  articleId: number,
+  opts: { now?: Date; thresholds?: ClusterThresholds } = {},
+): Promise<ClusterOutcome> {
+  const now = opts.now ?? new Date();
+  const thresholds = opts.thresholds ?? clusterThresholds();
+  return getDb().transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(${CLUSTER_LOCK_KEY})`);
+    const [a] = await tx
+      .select({
+        id: articles.id,
+        title: articles.title,
+        excerpt: articles.excerpt,
+        embedding: articles.embedding,
+        clusterId: articles.clusterId,
+        fetchedAt: articles.fetchedAt,
+        defaultCategory: sources.defaultCategory,
+      })
+      .from(articles)
+      .innerJoin(sources, eq(articles.sourceId, sources.id))
+      .where(eq(articles.id, articleId));
+    if (!a) throw new NotFoundError(`article ${articleId} not found`);
+    if (a.clusterId) return { clusterId: a.clusterId, action: 'existing' as const };
+
+    const candidates = await findCandidates(tx, a, now);
+    const decision = chooseCluster(
+      { title: a.title, excerpt: a.excerpt, hasEmbedding: !!a.embedding },
+      candidates,
+      thresholds,
+    );
+    const heuristic = extractEntities(`${a.title}\n${a.excerpt ?? ''}`);
+
+    let clusterId: string;
+    if (decision) {
+      clusterId = decision.clusterId;
+      // Unclassified clusters accumulate heuristic entities from their members.
+      const [c] = await tx
+        .select({ entities: clusters.entities, classifiedAt: clusters.classifiedAt })
+        .from(clusters)
+        .where(eq(clusters.id, clusterId));
+      if (c && !c.classifiedAt && heuristic.length) {
+        await tx
+          .update(clusters)
+          .set({ entities: normalizeEntities([...c.entities, ...heuristic]) })
+          .where(eq(clusters.id, clusterId));
+      }
+    } else {
+      const [created] = await tx
+        .insert(clusters)
+        .values({
+          title: a.title,
+          category: a.defaultCategory,
+          entities: normalizeEntities(heuristic),
+          firstSeenAt: a.fetchedAt < now ? a.fetchedAt : now,
+          lastUpdatedAt: now,
+          representativeArticleId: a.id,
+        })
+        .returning({ id: clusters.id });
+      clusterId = created!.id;
+    }
+    await tx.update(articles).set({ clusterId }).where(eq(articles.id, a.id));
+    await refreshCluster(tx, clusterId, now);
+    return decision
+      ? { clusterId, action: 'joined' as const, decision }
+      : { clusterId, action: 'created' as const };
+  });
+}

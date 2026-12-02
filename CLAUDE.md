@@ -24,6 +24,8 @@ packages/core/       ALL domain logic, framework-free, consumed as TS source (no
   db/                schema.ts, client.ts (pg | neon), migrator.ts, migrations/
   sources/ pipeline/ ranking/ llm/ whatsapp/ util/   (SPEC §2 layout)
   feed/ summaries/ group/ digest/ quiz/ push/ admin/ jobs/   feature services shared by web + Lambdas
+  settings/          admin-editable settings (llm_caps, topic_boosts): stored overrides merged over defaults
+  test/              DB test helpers (resetDb, row fixtures) for *.int.test.ts
 services/jobs/       SAM app: thin Lambda handlers + template.yaml
 services/wa-bot/     OPTIONAL Baileys bot (off by default, phase 9 only)
 scripts/             CLI scripts (tsx); import "./_env" first
@@ -34,24 +36,24 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 
 ## Commands (run from repo root)
 
-| What                              | Command                                                                |
-| --------------------------------- | ---------------------------------------------------------------------- |
-| Install                           | `pnpm install`                                                         |
-| Local DB up / down                | `pnpm db:up` / `pnpm db:down`                                          |
-| Migrate (fresh or existing DB)    | `pnpm db:migrate`                                                      |
-| New migration after schema change | `pnpm db:generate` (then commit `packages/core/db/migrations`)         |
-| Wipe local DB + re-migrate        | `pnpm db:reset` (refuses non-localhost)                                |
-| Web dev server                    | `pnpm dev` → http://localhost:3000                                     |
-| Typecheck / lint / unit tests     | `pnpm typecheck` / `pnpm lint` / `pnpm test` (all three: `pnpm check`) |
-| DB integration tests (DB up)      | `pnpm test:int` (local `TEST_DATABASE_URL` only; truncates tables)     |
-| E2E (Playwright, LLM mocked)      | `pnpm test:e2e`                                                        |
-| Seed sources into DB              | `pnpm seed` (`--sync` to update url/type/config of existing)           |
-| Check every source live           | `pnpm sources:check`                                                   |
-| Full local ingest + report        | `pnpm ingest:once`                                                     |
-| Inspect cluster thresholds        | `pnpm calibrate:clusters`                                              |
-| Run any job locally               | `pnpm job <name>`                                                      |
-| Generate tokens / VAPID keys      | `pnpm gen:tokens` / `pnpm gen:vapid`                                   |
-| Deploy jobs (SAM) / web (Amplify) | `pnpm deploy:jobs` / `pnpm deploy:web`                                 |
+| What                              | Command                                                                    |
+| --------------------------------- | -------------------------------------------------------------------------- |
+| Install                           | `pnpm install`                                                             |
+| Local DB up / down                | `pnpm db:up` / `pnpm db:down`                                              |
+| Migrate (fresh or existing DB)    | `pnpm db:migrate`                                                          |
+| New migration after schema change | `pnpm db:generate` (then commit `packages/core/db/migrations`)             |
+| Wipe local DB + re-migrate        | `pnpm db:reset` (refuses non-localhost)                                    |
+| Web dev server                    | `pnpm dev` → http://localhost:3000                                         |
+| Typecheck / lint / unit tests     | `pnpm typecheck` / `pnpm lint` / `pnpm test` (all three: `pnpm check`)     |
+| DB integration tests (DB up)      | `pnpm test:int` (local `TEST_DATABASE_URL` only; truncates tables)         |
+| E2E (Playwright, LLM mocked)      | `pnpm test:e2e`                                                            |
+| Seed sources into DB              | `pnpm seed` (`--sync` to update url/type/config of existing)               |
+| Check every source live           | `pnpm sources:check`                                                       |
+| Full local ingest + report        | `pnpm ingest:once`                                                         |
+| Inspect cluster thresholds        | `pnpm calibrate:clusters` (`--lexical`; `--recluster` redoes the local DB) |
+| Run any job locally               | `pnpm job <name>` (no name lists the jobs)                                 |
+| Generate tokens / VAPID keys      | `pnpm gen:tokens` / `pnpm gen:vapid --write` (into `.env.local`)           |
+| Deploy jobs (SAM) / web (Amplify) | `pnpm deploy:jobs` / `pnpm deploy:web`                                     |
 
 ## Conventions
 
@@ -62,6 +64,7 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 - Logging: `getLogger('module')` inside functions (the root logger is swappable; don't create children at module top level).
 - Never serve `articles.content_text`; UI shows headline, outlet, ≤30-word excerpt, AI summaries, link to original.
 - Every LLM call goes through `llm/client.ts` (caps, usage, backoff, zod) and must have a fallback.
+- Tests never call real LLMs: both Vitest configs force `LLM_PROVIDER=mock` / `EMBEDDING_PROVIDER=mock`. Swap providers with `setLLMProvidersForTesting`, script replies with `setMockResponder(feature, fn)`.
 - Tests live next to code as `*.test.ts`; DB integration tests are `*.int.test.ts` and use `TEST_DATABASE_URL` (`test/db.ts#resetDb` between tests). Parser tests use small synthetic fixtures, never saved copies of real pages.
 - Phase gate: `pnpm check` + `pnpm test:int` + a live run (`pnpm sources:check` / `pnpm ingest:once`) before committing.
 - Outbound HTTP only through `util/http.ts` (honest `TechPulseBot` UA, per-host limit, retries). Never spoof a User-Agent or work around a site's 403/429 — disable the source and document it instead.
@@ -86,6 +89,11 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 - **cheerio `.text()` glues sibling text** ("Oct 26, 2026Anthropic…"), which breaks `\b` in regexes — use `spacedText()` from `sources/fetchers/scrape-list.ts`.
 - **Vite config files**: import with explicit extensions or not at all (`configLoader: 'native'` warns on extensionless TS imports; `allowImportingTsExtensions` is off).
 - **`tsx -e` / scratch `.ts` files outside a `"type": "module"` package run as CJS** — top-level `await` fails with a TransformError; use `.mts`.
+- **Drizzle column refs in raw subqueries**: in a single-table `db.select()`, `${table.col}` inside a `sql` subquery renders unqualified (`"id"`) and binds to the subquery's own table. Use `db.execute(sql…)` with explicit aliases for correlated subqueries.
+- **pgvector ≥ 0.8** is required: clustering runs `set local hnsw.iterative_scan = relaxed_order` so filtered HNSW queries still return k rows. Keep Neon's pgvector at ≥ 0.8.
+- **`@google/genai` retries only if `retryOptions` is passed** — we don't; `llm/client.ts` owns retries, cooldowns and usage accounting.
+- **Porter stems ≠ Postgres `english` stems** ("release" → `releas` vs `relea`): send unstemmed words (`titleWords`) to `to_tsquery`; use stems (`titleTokens`) only for Jaccard.
+- **Readability always returns _something_** (page chrome like "Menu" for empty pages): `extract.ts` treats < 140 chars as `failed`, < 600 as `paywalled`.
 
 ## Source notes (verified live — see `pnpm sources:check`)
 
@@ -96,9 +104,13 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 - **VentureBeat AI**: 429 to our honest UA (2026-12-03) → seeded `enabled: false`; `pnpm sources:check --only venturebeat-ai` to re-test.
 - **Anthropic /news** (scrape_list): date is `<time>Oct 26, 2026</time>` (no `datetime`) in a header _sibling_ of the item link; category links (`/news/announcements`) match the item pattern but have no heading, so they're not items.
 - **Meta AI /blog** (scrape_list): titles come from `aria-label="Read …"` or plain link text; ~10 posts server-rendered, newest often months old → `EMPTY` is normal.
-- **Google News**: article ids are opaque (no decodable URL) — items keep the Google link with `noExtract`; publisher from `<source url>`. Titles end in " - Publisher".
+- **Google News**: article ids are opaque (no decodable URL) — items keep the Google link with `noExtract`; publisher from `<source url>` (sometimes a mobile domain such as `m.economictimes.com`: `outletDomain()` maps it). Titles end in " - Publisher", occasionally twice ("… - GSMArena.com news - GSMArena.com").
 - **Bluesky**: needs `BLUESKY_HANDLE` + `BLUESKY_APP_PASSWORD` (app password, not the account password); otherwise `SKIP`.
 
 ## Tuned thresholds
 
-- `CLUSTER_HIGH` / `CLUSTER_LOW`: 0.86 / 0.78 (spec defaults — calibration notes go here in phase 3).
+- `CLUSTER_HIGH` / `CLUSTER_LOW`: 0.86 / 0.78 — spec defaults, **not calibrated yet** (needs `GEMINI_API_KEY`). Then: `pnpm ingest:once`, `pnpm calibrate:clusters` (read the 0.70–0.90 pairs), adjust in `.env.local`, `pnpm calibrate:clusters --recluster`, record the result here.
+- Lexical mode (2026-12-03, 689 live articles, `pnpm calibrate:clusters --lexical --recluster`): spec rules (Jaccard ≥ 0.5, or ≥ 0.35 with ≥ 2 shared entities) plus two guards (`LEXICAL.minSharedTokens` = 2; no entity conflict). Result: 636 clusters, 53 joins; every pair at Jaccard ≥ 0.55 shares a cluster, and the one pair at 0.50 kept apart is intentional ("Ask HN: Who is hiring?" vs "…wants to be hired?"). Biggest clusters correct: Huang hearing (6 outlets), Huang China chips (5), OpenAI Dots (4), Premji AI fund (4).
+  - What the guards/normalization fixed: month/year/"Ask HN" tokens merging monthly HN threads; AWS "Announcing … Aurora PostgreSQL/MySQL (Preview)" template merges; `$1.5 Bn` vs `USD 1.5 billion` splitting one funding story.
+  - Known lexical misses (embeddings should catch them): paraphrases below Jaccard 0.35 ("Soket AI launches EKA-1…" / "Soket AI raises $27M…"), syndicated rewrites ("Premji commits $1.5B to venture firm… - Bloomberg"). Known borderline merge: "age and post-quantum cryptography" + "OpenSSH Post-Quantum Cryptography".
+  - Greedy clustering is order-dependent (ties go to the cluster with more outlets); a duplicate-cluster merge pass is planned (PLAN Phase 4).
