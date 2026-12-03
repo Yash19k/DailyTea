@@ -197,7 +197,12 @@ describe('matchRule', () => {
     const conflicting = s({ jaccard: 0.6, sharedTokens: 4, entityConflict: true });
     expect(matchRule(conflicting, 0.8, T)).toBeNull();
     expect(matchRule(conflicting, 0.9, T)).toBe('semantic');
-    expect(matchRule(s({ sharedEntities: 2 }), 0.8, T)).toBe('semantic+lexical');
+    expect(matchRule(s({ sharedEntities: 2, sharedTokens: 1 }), 0.8, T)).toBe('semantic+lexical');
+  });
+
+  it('needs a shared headline word before entities can assist', () => {
+    // Live case: two IBM posts on the Hugging Face blog in the LOW–HIGH band, no common word.
+    expect(matchRule(s({ sharedEntities: 2, sharedTokens: 0 }), 0.82, T)).toBeNull();
   });
 });
 

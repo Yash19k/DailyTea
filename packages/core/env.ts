@@ -44,6 +44,8 @@ export const envSchema = z.object({
   LLM_THINKING_SMART: thinking,
   EMBEDDING_MODEL: z.string().default('gemini-embedding-2'),
   EMBEDDING_DIM: z.coerce.number().int().positive().default(768),
+  /** Texts embedded per minute (Gemini's free tier counts every text: 100/min/model). */
+  EMBED_TEXTS_PER_MINUTE: z.coerce.number().int().positive().default(100),
   BEDROCK_MODEL_ID: z.string().default('apac.amazon.nova-lite-v1:0'),
   BEDROCK_MODEL_FAST: z.string().optional(),
   BEDROCK_REGION: z.string().optional(),
@@ -76,8 +78,9 @@ export const envSchema = z.object({
     .default('08:30'),
   BREAKING_THRESHOLD: z.coerce.number().min(0).max(100).default(97),
   SHARE_LINK_TARGET: z.enum(['original', 'story']).default('original'),
-  CLUSTER_HIGH: z.coerce.number().min(0).max(1).default(0.86),
-  CLUSTER_LOW: z.coerce.number().min(0).max(1).default(0.78),
+  // Calibrated for gemini-embedding-2 (CLAUDE.md "Tuned thresholds"); SPEC starts at 0.86 / 0.78.
+  CLUSTER_HIGH: z.coerce.number().min(0).max(1).default(0.92),
+  CLUSTER_LOW: z.coerce.number().min(0).max(1).default(0.86),
   ADMIN_TOKEN: z.string().min(32, 'ADMIN_TOKEN must be ≥32 chars').optional(),
   BOT_TOKEN: z.string().min(32, 'BOT_TOKEN must be ≥32 chars').optional(),
 

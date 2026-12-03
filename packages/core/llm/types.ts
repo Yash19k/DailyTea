@@ -47,6 +47,8 @@ export interface EmbeddingProvider {
   readonly dimensions: number;
   /** Texts per request. */
   readonly maxBatch: number;
+  /** Texts the provider accepts per minute (each text counts as a request), if limited. */
+  readonly maxPerMinute?: number;
   /** One vector per input text, in order. */
   embed(
     texts: string[],
@@ -71,6 +73,8 @@ export class ProviderError extends Error {
     message: string,
     public readonly kind: ProviderErrorKind,
     public readonly status?: number,
+    /** How long the provider asked us to wait (e.g. Gemini's RetryInfo.retryDelay). */
+    public readonly retryAfterMs?: number,
   ) {
     super(message);
     this.name = 'ProviderError';

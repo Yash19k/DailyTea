@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { closeDb, getDb } from '../db/client';
 import {
@@ -26,13 +26,22 @@ let seq = 0;
 async function story(
   source: Source,
   titles: string[],
-  opts: { hoursOld?: number; embedding?: number[]; updatedHoursAgo?: number } = {},
+  opts: {
+    hoursOld?: number;
+    embedding?: number[];
+    updatedHoursAgo?: number;
+    /** LLM entities; the cluster counts as classified unless `classified: false`. */
+    entities?: string[];
+    classified?: boolean;
+  } = {},
 ): Promise<string> {
   const hoursOld = opts.hoursOld ?? 3;
   const c = await addCluster({
     title: titles[0]!,
     firstSeenAt: hoursAgo(hoursOld),
     lastUpdatedAt: hoursAgo(opts.updatedHoursAgo ?? 1),
+    entities: opts.entities ?? [],
+    classifiedAt: opts.classified === false ? null : hoursAgo(opts.updatedHoursAgo ?? 1),
   });
   for (const title of titles) {
     seq++;
@@ -146,7 +155,7 @@ describe('mergeDuplicateClusters', () => {
     expect(res).toMatchObject({ checked: 2, merged: 0 });
   });
 
-  it('merges clusters whose centroids are nearly identical', async () => {
+  it('merges clusters whose headlines mean the same thing', async () => {
     const src = await addSource({ slug: 'wire' });
     const a = await story(src, ['Startup ships a faster database engine', 'Fast new DB engine'], {
       embedding: unitVector({ 0: 1, 1: 0.1 }),
@@ -158,6 +167,70 @@ describe('mergeDuplicateClusters', () => {
     expect(res.pairs).toEqual([
       expect.objectContaining({ keepId: a, dropId: b, rule: 'semantic' }),
     ]);
+  });
+
+  it('does not merge different stories just because their centroids coincide', async () => {
+    const src = await addSource({ slug: 'wire' });
+    // Both centroids point the same way (e0), but no headline is close to the other story.
+    const a = await story(src, ['Hospital chain reports a data breach'], {
+      embedding: unitVector({ 0: 1, 1: 0.5 }),
+    });
+    await addArticle(src, {
+      title: 'Hospital breach exposes records',
+      clusterId: a,
+      outletDomain: 'x1.example.com',
+      embedding: unitVector({ 0: 1, 1: -0.5 }),
+    });
+    await getDb().transaction((tx) => refreshCluster(tx, a, hoursAgo(1)));
+    const b = await story(src, ['Insurer confirms ransomware attack'], {
+      embedding: unitVector({ 0: 1, 2: 0.5 }),
+    });
+    await addArticle(src, {
+      title: 'Ransomware hits an insurer',
+      clusterId: b,
+      outletDomain: 'x2.example.com',
+      embedding: unitVector({ 0: 1, 2: -0.5 }),
+    });
+    await getDb().transaction((tx) => refreshCluster(tx, b, hoursAgo(1)));
+    const res = await mergeDuplicateClusters({ now: NOW, thresholds: T });
+    expect(res.merged).toBe(0);
+  });
+
+  it('keeps templated headlines about different companies apart', async () => {
+    const src = await addSource({ slug: 'wire' });
+    // cos ≈ 0.82: inside the semantic band, and the headlines share most of their words.
+    await story(src, ['Proliance Surgeons data breach affects 1.69 million individuals'], {
+      embedding: unitVector({ 0: 1, 1: 0.47 }),
+      entities: ['Proliance Surgeons'],
+    });
+    await story(src, ['Osaic Wealth data breach affects 3.3 million individuals'], {
+      embedding: unitVector({ 0: 1, 2: 0.47 }),
+      entities: ['Osaic Wealth'],
+    });
+    const res = await mergeDuplicateClusters({ now: NOW, thresholds: T });
+    expect(res).toMatchObject({ checked: 2, merged: 0 });
+  });
+
+  it('waits for classification before merging on wording, then checks again', async () => {
+    const src = await addSource({ slug: 'wire' });
+    const keep = await story(
+      src,
+      ['OpenAI rolls out Dots, its new AI agent, to ChatGPT users', 'OpenAI Dots agent ChatGPT'],
+      { classified: false },
+    );
+    const drop = await story(src, ['OpenAI launches Dots agent in ChatGPT'], {
+      classified: false,
+    });
+    const opts = { now: NOW, thresholds: T, awaitClassification: true };
+    expect(await mergeDuplicateClusters(opts)).toMatchObject({ checked: 2, merged: 0 });
+
+    // The classify job runs after the last pass: both clusters are checked again.
+    await getDb()
+      .update(clusters)
+      .set({ classifiedAt: hoursAgo(0.5), entities: ['OpenAI', 'Dots'] })
+      .where(inArray(clusters.id, [keep, drop]));
+    const res = await mergeDuplicateClusters({ ...opts, since: hoursAgo(0.75) });
+    expect(res).toMatchObject({ merged: 1, pairs: [{ keepId: keep, dropId: drop }] });
   });
 
   it('only checks clusters updated since the given time', async () => {

@@ -60,12 +60,14 @@ export interface ClusterCandidate {
   title: string;
   entities: string[];
   memberTitles: string[];
-  /** Cosine similarity to the centroid; null when the article or cluster has no vector. */
+  /** min(centroid, closest member) cosine similarity; null when either side has no vector. */
   similarity: number | null;
   /** Distinct outlets so far; breaks ties between equally good matches. */
   sourceCount?: number;
   articleCount?: number;
   firstSeenAt?: Date;
+  /** Classified by the LLM, so `entities` name what the story is about. */
+  classified?: boolean;
 }
 
 export type MatchRule = 'semantic' | 'semantic+lexical' | 'lexical';
@@ -101,13 +103,18 @@ export interface LexicalSignals {
   sharedTokens: number;
   /** Shared named entities (article title + excerpt vs cluster entities + titles). */
   sharedEntities: number;
-  /** Both headlines name known entities, but none in common. */
+  /** Both sides name known subjects, but none in common. */
   entityConflict: boolean;
 }
 
-/** Lexical evidence that an article belongs with a cluster (its title + member titles). */
+/**
+ * Lexical evidence that an article belongs with a cluster (its title + member titles).
+ * `subjects` are what the article side is known to be about beyond the entity list's
+ * matches in its title: the merge pass passes a classified cluster's LLM entities, which
+ * name companies the list has never heard of ("Osaic Wealth" vs "Proliance Surgeons").
+ */
 export function lexicalSignals(
-  article: { title: string; excerpt?: string | null },
+  article: { title: string; excerpt?: string | null; subjects?: readonly string[] },
   cluster: { titles: readonly string[]; entities?: readonly string[] },
 ): LexicalSignals {
   const tokens = tokensOf(article.title);
@@ -127,11 +134,11 @@ export function lexicalSignals(
   const articleText = `${article.title}\n${article.excerpt ?? ''}`;
   const sharedEntities = sharedEntityCount(extractEntities(articleText), clusterEntities);
   // Conflict: both sides name known subjects and no subject (or its owner) is shared.
-  const ownTitleEntities = titleEntitiesOf(article.title);
+  const ownSubjects = [...titleEntitiesOf(article.title), ...(article.subjects ?? [])];
   let entityConflict = false;
-  if (ownTitleEntities.length > 0 && clusterEntities.length > 0) {
+  if (ownSubjects.length > 0 && clusterEntities.length > 0) {
     const theirs = affiliatedKeys(clusterEntities);
-    entityConflict = ![...affiliatedKeys(ownTitleEntities)].some((k) => theirs.has(k));
+    entityConflict = ![...affiliatedKeys(ownSubjects)].some((k) => theirs.has(k));
   }
   return { jaccard: best, sharedTokens, sharedEntities, entityConflict };
 }
@@ -146,10 +153,11 @@ export function matchRule(
   const entitiesOk = s.sharedEntities >= LEXICAL.assistEntities && !s.entityConflict;
   if (similarity !== null) {
     if (similarity >= t.high) return 'semantic';
-    if (similarity >= t.low && ((tokensOk && s.jaccard >= LEXICAL.assistJaccard) || entitiesOk)) {
-      return 'semantic+lexical';
-    }
-    return null;
+    // Shared entities only assist when the headlines also share a word: two posts from the
+    // same company's blog (IBM, Hugging Face) share both entities and nothing else.
+    const assisted =
+      (tokensOk && s.jaccard >= LEXICAL.assistJaccard) || (entitiesOk && s.sharedTokens >= 1);
+    return similarity >= t.low && assisted ? 'semantic+lexical' : null;
   }
   if (!tokensOk) return null;
   if (s.jaccard >= LEXICAL.joinJaccard) return 'lexical';
@@ -261,11 +269,19 @@ export async function findCandidates(
     source_count: number;
     article_count: number;
     first_seen_at: Date | string;
+    classified: boolean;
   }>(sql`
     select c.id::text as id, c.title, c.entities, c.source_count, c.article_count,
-      c.first_seen_at,
+      c.first_seen_at, c.classified_at is not null as classified,
+      -- The weaker of centroid and closest-member similarity: a centroid that drifted
+      -- towards generic tech news can't attract an article on its own, and one close
+      -- member can't pull in a story far from the cluster's centre.
       case when ${vec}::vector is null or c.centroid is null then null
-           else 1 - (c.centroid <=> ${vec}::vector) end as similarity,
+           else least(1 - (c.centroid <=> ${vec}::vector),
+                      coalesce((select max(1 - (m.embedding <=> ${vec}::vector))
+                                from articles m
+                                where m.cluster_id = c.id and m.embedding is not null), 0))
+      end as similarity,
       (select array_agg(t.title) from (
          select a.title from articles a where a.cluster_id = c.id
          order by a.fetched_at desc limit ${MEMBER_TITLES}) t) as member_titles
@@ -283,12 +299,13 @@ export async function findCandidates(
     sourceCount: Number(r.source_count),
     articleCount: Number(r.article_count),
     firstSeenAt: new Date(r.first_seen_at),
+    classified: Boolean(r.classified),
   }));
 }
 
 /**
- * Recomputes a cluster from its members: representative (content ok → highest source
- * weight → earliest), title, distinct-outlet source_count, source_ids, centroid (mean of
+ * Recomputes a cluster from its members: representative (content ok → most central
+ * headline, nudged by source weight → earliest), title, distinct-outlet source_count, source_ids, centroid (mean of
  * member vectors), article_count, earliest_published_at, first_seen_at (earliest member
  * fetch, so merged and re-clustered stories keep their age), search_text, and bumps
  * content_version once ≥3 new outlets joined since the last bump.
@@ -300,10 +317,16 @@ export async function refreshCluster(tx: Tx, clusterId: string, now: Date): Prom
              a.embedding, a.content_status, s.weight
       from articles a join sources s on s.id = a.source_id
       where a.cluster_id = ${clusterId}::uuid
+    ), cen as (
+      select avg(embedding) as centroid from m
     ), rep as (
-      select id, title from m
-      order by (content_status = 'ok') desc, weight desc,
-               coalesce(published_at, fetched_at) asc, id asc
+      -- The most central headline (closest to the centroid), nudged towards trusted outlets:
+      -- a newsletter roundup that mentions the story is a poor representative even from a
+      -- top outlet. Without vectors every member scores 0.8, i.e. the trusted one wins.
+      select m.id, m.title from m, cen
+      order by (m.content_status = 'ok') desc,
+               coalesce(1 - (m.embedding <=> cen.centroid), 0.8) + 0.1 * m.weight desc,
+               coalesce(m.published_at, m.fetched_at) asc, m.id asc
       limit 1
     ), agg as (
       select count(*)::int as article_count,
@@ -311,7 +334,7 @@ export async function refreshCluster(tx: Tx, clusterId: string, now: Date): Prom
              array_agg(distinct source_id) as source_ids,
              min(coalesce(published_at, fetched_at)) as earliest,
              min(fetched_at) as first_fetched,
-             avg(embedding) as centroid,
+             (select centroid from cen) as centroid,
              string_agg(distinct title, ' · ') as titles
       from m
     )

@@ -27,6 +27,8 @@ import { assertWithinCaps, recordUsage } from './usage';
  */
 
 const MAX_TRIES = 3;
+/** A provider's "retry in N s" is honoured up to this long; longer waits become a cooldown. */
+const MAX_RETRY_AFTER_MS = 65_000;
 const RATE_LIMIT_COOLDOWN_MS = 5 * 60_000;
 const QUOTA_COOLDOWN_MS = 30 * 60_000;
 const AUTH_COOLDOWN_MS = 60 * 60_000;
@@ -38,7 +40,14 @@ let llmOverride: LLMProvider | null | undefined;
 let embedOverride: EmbeddingProvider | null | undefined;
 let llmCached: LLMProvider | null | undefined;
 let embedCached: EmbeddingProvider | null | undefined;
-const cooldownUntil = new Map<ProviderName, number>();
+/**
+ * Cooldowns: auth problems stop the whole provider (`gemini`); rate limits and quotas are
+ * per model (`gemini:gemini-embedding-2`), so a busy embedder doesn't block classification.
+ */
+const cooldownUntil = new Map<string, number>();
+const modelKey = (name: ProviderName, model: string) => `${name}:${model}`;
+/** Recent embedding requests per model (real time), for `maxPerMinute` pacing. */
+const embedLog = new Map<string, Array<{ at: number; texts: number }>>();
 
 export function getLLMProvider(): LLMProvider | null {
   if (llmOverride !== undefined) return llmOverride;
@@ -89,6 +98,7 @@ export function setLLMProvidersForTesting(p: {
 export function resetLLMProviders(): void {
   llmOverride = embedOverride = llmCached = embedCached = undefined;
   cooldownUntil.clear();
+  embedLog.clear();
 }
 
 export function llmAvailable(): boolean {
@@ -103,9 +113,13 @@ export function llmStatus() {
   const llm = getLLMProvider();
   const embed = getEmbeddingProvider();
   const now = Date.now();
+  /** The latest cooldown on the provider or any of its models. */
   const cooling = (name?: ProviderName) => {
-    const until = name ? cooldownUntil.get(name) : undefined;
-    return until && until > now ? new Date(until).toISOString() : null;
+    let until = 0;
+    for (const [key, t] of cooldownUntil) {
+      if (name && (key === name || key.startsWith(`${name}:`))) until = Math.max(until, t);
+    }
+    return until > now ? new Date(until).toISOString() : null;
   };
   return {
     provider: llm?.name ?? null,
@@ -119,19 +133,26 @@ export function llmStatus() {
 
 // ── retries, cooldowns, usage ─────────────────────────────────────────────────
 
-function assertNotCoolingDown(name: ProviderName): void {
-  const until = cooldownUntil.get(name);
-  if (until && until > Date.now()) {
+function assertNotCoolingDown(name: ProviderName, model: string): void {
+  const until = Math.max(
+    cooldownUntil.get(name) ?? 0,
+    cooldownUntil.get(modelKey(name, model)) ?? 0,
+  );
+  if (until > Date.now()) {
     throw new LLMUnavailableError(
       'quota',
-      `${name} is cooling down after quota/rate-limit errors until ${new Date(until).toISOString()}`,
+      `${name} (${model}) is cooling down after quota/rate-limit errors until ${new Date(until).toISOString()}`,
     );
   }
 }
 
-function toUnavailable(name: ProviderName, err: ProviderError): LLMUnavailableError {
-  if (err.kind === 'quota') cooldownUntil.set(name, Date.now() + QUOTA_COOLDOWN_MS);
-  if (err.kind === 'rate_limit') cooldownUntil.set(name, Date.now() + RATE_LIMIT_COOLDOWN_MS);
+function toUnavailable(name: ProviderName, model: string, err: ProviderError): LLMUnavailableError {
+  const key = modelKey(name, model);
+  if (err.kind === 'quota') cooldownUntil.set(key, Date.now() + QUOTA_COOLDOWN_MS);
+  if (err.kind === 'rate_limit') {
+    const wait = Math.max(err.retryAfterMs ?? 0, RATE_LIMIT_COOLDOWN_MS);
+    cooldownUntil.set(key, Date.now() + wait);
+  }
   if (err.kind === 'auth') cooldownUntil.set(name, Date.now() + AUTH_COOLDOWN_MS);
   const reason = err.kind === 'quota' || err.kind === 'rate_limit' ? 'quota' : 'error';
   return new LLMUnavailableError(reason, err.message, err);
@@ -148,7 +169,7 @@ async function withRetries<T extends { inputTokens: number }>(
 ): Promise<T> {
   const log = getLogger('llm');
   for (let attempt = 0; ; attempt++) {
-    assertNotCoolingDown(provider.name);
+    assertNotCoolingDown(provider.name, model);
     await assertWithinCaps(feature, now);
     try {
       const res = await run();
@@ -172,8 +193,14 @@ async function withRetries<T extends { inputTokens: number }>(
         { feature, model, kind: pe.kind, status: pe.status, attempt: attempt + 1, err: pe.message },
         'LLM request failed',
       );
-      if (!pe.retryable || last) throw toUnavailable(provider.name, pe);
-      await sleep(backoffDelay(attempt, 1_000, 15_000));
+      const tooLong = (pe.retryAfterMs ?? 0) > MAX_RETRY_AFTER_MS;
+      if (!pe.retryable || last || tooLong) throw toUnavailable(provider.name, model, pe);
+      // "Retry in 10 s" (per-minute quotas) beats guessing with exponential backoff.
+      await sleep(
+        pe.retryAfterMs !== undefined
+          ? pe.retryAfterMs + 250
+          : backoffDelay(attempt, 1_000, 15_000),
+      );
     }
   }
 }
@@ -291,6 +318,33 @@ export interface EmbedOutcome {
   reason?: 'no_provider' | 'cap_reached' | 'quota' | 'error' | 'invalid_output';
 }
 
+/**
+ * Waits until `texts` more fit in the provider's per-minute budget (a sliding minute of
+ * real time), then books them. Only long backfills ever wait: an ingest run embeds a few
+ * dozen articles.
+ */
+async function paceEmbeddings(provider: EmbeddingProvider, texts: number): Promise<void> {
+  const limit = provider.maxPerMinute;
+  if (!limit) return;
+  const key = modelKey(provider.name, provider.model);
+  const now = Date.now();
+  const log = (embedLog.get(key) ?? []).filter((e) => e.at > now - 60_000);
+  let used = log.reduce((n, e) => n + e.texts, 0);
+  let wait = 0;
+  // The oldest bookings expire first; wait until enough of them have.
+  for (const e of log) {
+    if (used + texts <= limit) break;
+    used -= e.texts;
+    wait = e.at + 60_000 - now;
+  }
+  if (wait > 0) {
+    getLogger('llm').debug({ waitMs: wait, texts }, 'pacing embeddings (per-minute limit)');
+    await sleep(wait + 250);
+  }
+  log.push({ at: Date.now(), texts });
+  embedLog.set(key, log);
+}
+
 /** Batched embeddings. Never throws: failures yield nulls (callers cluster lexically). */
 export async function embedTexts(
   texts: string[],
@@ -307,6 +361,7 @@ export async function embedTexts(
 
   for (const batch of chunk(indexes, provider.maxBatch)) {
     try {
+      await paceEmbeddings(provider, batch.length);
       const res = await withRetries(
         provider,
         'embed',

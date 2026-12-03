@@ -1,6 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import { articles, clusterMerges, clusters } from '../db/schema';
+import { llmAvailable } from '../llm/client';
 import { getLogger } from '../util/logger';
 import {
   CLUSTER_WINDOW_HOURS,
@@ -21,13 +22,21 @@ import { normalizeEntities } from './lexical';
  * an article that ties between two clusters, or a story whose first two headlines didn't
  * match each other, can leave one story split across two clusters. For every cluster
  * updated since the last pass we search candidates the way an article would, and fold
- * the smaller cluster into the bigger one when the centroids are ≥ CLUSTER_HIGH similar,
- * or when the join rules (SPEC §5.4 + guards) hold *both ways*: the smaller headline
- * against the bigger cluster's titles, and the bigger headline against the smaller
- * cluster's titles. Deliberately conservative: merging is single-linkage across whole
- * clusters, and on live data one borderline member ("Huang speaks at GTC after Capitol
- * Hill visit") otherwise pulled a different story ("Huang to appear on Capitol Hill")
- * into its cluster.
+ * the smaller cluster into the bigger one when the join rules (SPEC §5.4 + guards) hold
+ * *both ways*: the smaller cluster's headline article against the bigger cluster (centroid
+ * and closest member, plus its titles), and the bigger headline against the smaller one.
+ * Deliberately conservative: merging is single-linkage across whole clusters. On live data
+ * one borderline member ("Huang speaks at GTC after Capitol Hill visit") otherwise pulled
+ * a different story ("Huang to appear on Capitol Hill") into its cluster, and comparing
+ * centroid with centroid merged different stories on one topic (three separate data
+ * breaches): averaging strips what makes each story distinct.
+ *
+ * Templated headlines ("<Company> data breach affects N individuals") also sit in the
+ * semantic band with plenty of shared words, so a match that leans on wording needs to
+ * know each story's subject: the LLM's entities of both clusters must not conflict. With
+ * an LLM configured such merges wait until both clusters are classified (clusters
+ * classified since the last pass are checked again); without one, the entity list is all
+ * there is.
  *
  * Merging moves articles, reactions, shares and Top-5 history to the kept cluster and
  * records the old id in `cluster_merges`, so shared /story/<old-id> links still resolve.
@@ -46,6 +55,8 @@ export interface MergeSide {
   sourceCount: number;
   articleCount: number;
   firstSeenAt: Date;
+  /** Classified by the LLM: `entities` then name the story's subjects. */
+  classified: boolean;
 }
 
 /** The kept cluster has more outlets, then more articles, then was seen first. */
@@ -60,24 +71,38 @@ export function mergeOrder(a: MergeSide, b: MergeSide): { keep: MergeSide; drop:
 
 const headlineAgainst = (side: MergeSide, other: MergeSide) =>
   lexicalSignals(
-    { title: side.title },
+    { title: side.title, subjects: side.classified ? side.entities : [] },
     { titles: [other.title, ...other.memberTitles], entities: other.entities },
   );
 
 /**
- * The join rule under which `drop` folds into `keep`, or null. Centroids ≥ HIGH merge on
- * their own; anything that leans on wording must match in both directions.
+ * Headline-article similarities between two clusters: `forward` = drop's headline article
+ * against the keep cluster, `reverse` = keep's against drop (null without vectors).
+ */
+export interface MergeSimilarity {
+  forward: number | null;
+  reverse: number | null;
+}
+
+/**
+ * The join rule under which `drop` folds into `keep`, or null: it must hold both ways.
+ * With `awaitClassification`, a match that leans on wording also needs both clusters
+ * classified (their LLM entities feed the subject-conflict guard).
  */
 export function mergeRule(
   drop: MergeSide,
   keep: MergeSide,
-  similarity: number | null,
+  sim: MergeSimilarity,
   t: ClusterThresholds,
+  opts: { awaitClassification?: boolean } = {},
 ): { rule: MatchRule; jaccard: number } | null {
   const forward = headlineAgainst(drop, keep);
-  const rule = matchRule(forward, similarity, t);
+  const rule = matchRule(forward, sim.forward, t);
   if (!rule) return null;
-  if (rule !== 'semantic' && !matchRule(headlineAgainst(keep, drop), similarity, t)) return null;
+  const reverse = matchRule(headlineAgainst(keep, drop), sim.reverse, t);
+  if (!reverse) return null;
+  const wording = rule !== 'semantic' || reverse !== 'semantic';
+  if (wording && opts.awaitClassification && !(drop.classified && keep.classified)) return null;
   return { rule, jaccard: forward.jaccard };
 }
 
@@ -99,7 +124,7 @@ export interface MergeResult {
 async function loadSide(
   tx: Tx,
   id: string,
-): Promise<(MergeSide & { centroid: number[] | null }) | null> {
+): Promise<(MergeSide & { headlineVector: number[] | null }) | null> {
   const [c] = await tx
     .select({
       id: clusters.id,
@@ -108,9 +133,11 @@ async function loadSide(
       sourceCount: clusters.sourceCount,
       articleCount: clusters.articleCount,
       firstSeenAt: clusters.firstSeenAt,
-      centroid: clusters.centroid,
+      classifiedAt: clusters.classifiedAt,
+      headlineVector: articles.embedding,
     })
     .from(clusters)
+    .leftJoin(articles, eq(articles.id, clusters.representativeArticleId))
     .where(eq(clusters.id, id));
   if (!c) return null;
   const members = await tx
@@ -119,7 +146,25 @@ async function loadSide(
     .where(eq(articles.clusterId, id))
     .orderBy(sql`${articles.fetchedAt} desc`)
     .limit(MEMBER_TITLES);
-  return { ...c, memberTitles: members.map((m) => m.title) };
+  const { classifiedAt, ...side } = c;
+  return { ...side, classified: classifiedAt !== null, memberTitles: members.map((m) => m.title) };
+}
+
+/**
+ * How close cluster `fromId`'s headline article is to cluster `toId`: the weaker of its
+ * similarity to the centroid and to the closest member, as for an article joining.
+ */
+async function headlineSimilarity(tx: Tx, fromId: string, toId: string): Promise<number | null> {
+  const { rows } = await tx.execute<{ sim: number | null }>(sql`
+    select least(1 - (t.centroid <=> r.embedding),
+                 coalesce((select max(1 - (m.embedding <=> r.embedding)) from articles m
+                           where m.cluster_id = t.id and m.embedding is not null), 0)) as sim
+    from clusters t
+    join clusters f on f.id = ${fromId}::uuid
+    join articles r on r.id = f.representative_article_id
+    where t.id = ${toId}::uuid and t.centroid is not null and r.embedding is not null`);
+  const sim = rows[0]?.sim;
+  return sim === null || sim === undefined ? null : Number(sim);
 }
 
 /** Folds `dropId` into `keepId` (inside the clustering lock). */
@@ -197,14 +242,21 @@ export async function mergeInto(tx: Tx, dropId: string, keepId: string, now: Dat
 }
 
 /**
- * Checks clusters updated after `since` (default: the whole 72 h window) against their
- * candidates and merges duplicates. Each check runs in its own short transaction.
+ * Checks clusters updated or classified after `since` (default: the whole 72 h window)
+ * against their candidates and merges duplicates. Each check runs in its own short
+ * transaction. `awaitClassification` defaults to "an LLM is configured".
  */
 export async function mergeDuplicateClusters(
-  opts: { now?: Date; since?: Date; thresholds?: ClusterThresholds } = {},
+  opts: {
+    now?: Date;
+    since?: Date;
+    thresholds?: ClusterThresholds;
+    awaitClassification?: boolean;
+  } = {},
 ): Promise<MergeResult> {
   const now = opts.now ?? new Date();
   const t = opts.thresholds ?? clusterThresholds();
+  const awaitClassification = opts.awaitClassification ?? llmAvailable();
   const windowStart = new Date(now.getTime() - CLUSTER_WINDOW_HOURS * HOUR_MS);
   const since = opts.since && opts.since > windowStart ? opts.since : windowStart;
   const log = getLogger('merge');
@@ -214,6 +266,7 @@ export async function mergeDuplicateClusters(
   const { rows } = await db.execute<{ id: string }>(sql`
     select id::text as id from clusters
     where last_updated_at > ${since}
+       or (classified_at > ${since} and last_updated_at > ${windowStart})
     order by source_count asc, article_count asc, first_seen_at desc
     limit ${MAX_CHECKED}`);
 
@@ -225,15 +278,16 @@ export async function mergeDuplicateClusters(
       await lockClustering(tx);
       const self = await loadSide(tx, id);
       if (!self) return null;
+      // Candidates are scored the way this cluster's headline article would be.
       const candidates = await findCandidates(
         tx,
-        { title: self.title, embedding: self.centroid, excludeId: id },
+        { title: self.title, embedding: self.headlineVector, excludeId: id },
         now,
       );
       let best: (MergedPair & { score: number; keepSources: number }) | null = null;
       for (const c of candidates) {
         if (gone.has(c.id)) continue;
-        const { keep, drop } = mergeOrder(self, {
+        const other: MergeSide = {
           id: c.id,
           title: c.title,
           memberTitles: c.memberTitles,
@@ -241,10 +295,21 @@ export async function mergeDuplicateClusters(
           sourceCount: c.sourceCount ?? 1,
           articleCount: c.articleCount ?? 1,
           firstSeenAt: c.firstSeenAt ?? now,
-        });
-        const similarity = self.centroid ? c.similarity : null;
-        const decision = mergeRule(drop, keep, similarity, t);
+          classified: c.classified ?? false,
+        };
+        const selfToOther = self.headlineVector ? c.similarity : null;
+        // Both directions must pass, so skip the second query when this one cannot.
+        if (!matchRule(headlineAgainst(self, other), selfToOther, t)) continue;
+        const otherToSelf = selfToOther === null ? null : await headlineSimilarity(tx, c.id, id);
+        const { keep, drop } = mergeOrder(self, other);
+        const sim: MergeSimilarity =
+          drop.id === id
+            ? { forward: selfToOther, reverse: otherToSelf }
+            : { forward: otherToSelf, reverse: selfToOther };
+        const decision = mergeRule(drop, keep, sim, t, { awaitClassification });
         if (!decision) continue;
+        const similarity =
+          sim.forward !== null && sim.reverse !== null ? Math.min(sim.forward, sim.reverse) : null;
         const score = similarity !== null ? 1 + similarity : decision.jaccard;
         if (
           !best ||

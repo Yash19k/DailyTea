@@ -37,22 +37,22 @@ Status legend: `[ ]` todo · `[x]` done · `[~]` built but not yet verified live
 ## Phase 3 — Pipeline + LLM layer
 
 - [x] `llm/types.ts`: provider-neutral `LLMProvider` (generate + optional stream) and `EmbeddingProvider`, typed `ProviderError` kinds
-- [~] `llm/gemini.ts` (`@google/genai`: JSON-schema output, thinking levels, timeouts, one Content per embedded text): built and unit-checked, not yet run live (needs `GEMINI_API_KEY`). `llm/mock.ts`: deterministic provider + hashed bag-of-words embeddings for tests/e2e/keyless runs
-- [x] `llm/client.ts`: provider selection, daily + per-feature caps (`llm_usage`, `settings.llm_caps`), ≤3 tries with backoff on 429/5xx, cooldowns after quota/rate-limit/auth errors, JSON → zod → one corrective retry, `LLMUnavailableError` for fallbacks; `settings/` (admin overrides merged over defaults, 60 s cache)
+- [x] `llm/gemini.ts` (`@google/genai`: JSON-schema output, thinking levels, timeouts, one Content per embedded text, quota ids + `RetryInfo` parsed from 429s): verified live 2026-12-03 (generation, embeddings, classification). `llm/mock.ts`: deterministic provider + hashed bag-of-words embeddings for tests/e2e/keyless runs
+- [x] `llm/client.ts`: provider selection, daily + per-feature caps (`llm_usage`, `settings.llm_caps`), ≤3 tries with backoff on 429/5xx (or the provider's retry delay), per-model cooldowns after quota/rate-limit errors, embedding pacing to the per-minute quota, JSON → zod → one corrective retry, `LLMUnavailableError` for fallbacks; `settings/` (admin overrides merged over defaults, 60 s cache)
 - [x] `pipeline/extract.ts` (Readability + jsdom, robots, paywall markers + JSON-LD, 20 k cap, never via Google/Bluesky/HN)
 - [x] `pipeline/embed.ts` (batched; null on failure)
 - [x] `pipeline/lexical.ts` (stopwords incl. months/years/boilerplate, amount normalization, Porter stems, Jaccard, curated entity alias + affiliation maps)
 - [x] `pipeline/cluster.ts` (semantic/lexical rules + shared-token and entity-conflict guards, advisory lock, centroid/source_count/content_version/representative)
 - [x] `pipeline/classify.ts` (20/call, zod, retry once, defer batch on failure, entity canonicalization)
 - [x] `jobs/process.ts` (extract → embed → cluster), `pnpm job <name>`, `scripts/calibrate-clusters.ts` (+ local `--recluster`); unit tests (lexical, rules, extraction, JSON) + DB integration tests (client caps/retries/cooldowns, settings, clustering, classification, process)
-- [~] Verify live: lexical clustering tuned on 689 live articles (biggest clusters correct, see CLAUDE.md "Tuned thresholds") → commit. Semantic thresholds and live classification wait for `GEMINI_API_KEY`
+- [x] Verify live: lexical clustering tuned on 689 live articles; semantic clustering calibrated on 730 live articles with `gemini-embedding-2` (0.92 / 0.86, assumptions 46–50) and all 548 clusters classified live (see CLAUDE.md "Tuned thresholds") → commit
 
 ## Phase 4 — Ranking
 
 - [x] `ranking/hot.ts` (SPEC §6.1 shape, tuned on live data — assumption 37; weights in `settings.ranking_weights`), `ranking/why-hot.ts` (§6.2, ordered by contribution), percentile `hot_display`
 - [x] `jobs/engagement.ts` (HN via batched Algolia lookups, Bluesky `getPosts`, HF Papers; GitHub stars come from the hourly Trending ingest; `hot_components.history` ≤12 points)
 - [x] `jobs/rank.ts`: merge pass → rank → breaking claim (quiet hours, ≤2/IST day, ≤12 h old, at-most-once) → `onBreaking` hook (push sending lands in Phase 8)
-- [x] Duplicate-cluster merge pass before ranking (`pipeline/merge.ts`): centroid ≥ HIGH or join rules both ways; re-points articles, reactions, shares, Top-5 history and digests; `cluster_merges` keeps old story ids resolvable
+- [x] Duplicate-cluster merge pass before ranking (`pipeline/merge.ts`): join rules both ways from each cluster's headline article, LLM entities as subjects (assumption 42); re-points articles, reactions, shares, Top-5 history and digests; `cluster_merges` keeps old story ids resolvable
 - [x] Unit tests (monotonic in sources, decays with age, penalties, boosts, chips + order, breaking rule, merge rules) + DB integration tests (rank job, breaking claims, merges, engagement refresh); `pnpm report:hot`
 - [x] Verify live: printed top 10 is sensible → commit (2026-12-03: 660 clusters ranked; top 10 led by the 6-outlet Huang hearing and Huang China-chips stories, then big HN threads; keyless runs classify every HN item as Dev Tools, so two off-topic HN threads still rank until Gemini classification is on)
 
@@ -232,11 +232,12 @@ techpulse/
 
     Quiet hours (23:00–07:30 IST) and the limit of 2 per IST day follow SPEC §11.6. If the notifier fails, the claim stands: a missed push is better than a duplicate. Push delivery is wired to the `onBreaking` hook in Phase 8.
 
-42. **The merge pass is conservative**, because it merges whole clusters single-linkage. A cluster merges only if:
-    - the centroids are ≥ `CLUSTER_HIGH` similar, or
-    - the join rules hold in both directions (each headline against the other cluster's titles).
+42. **The merge pass is conservative**, because it merges whole clusters single-linkage. Two clusters merge only if the join rules hold in **both** directions, each judged the way an incoming article is: one cluster's headline article (its representative) against the other cluster's centroid and closest member, and its headline against the other's titles.
+    - The one-way check folded "Huang to appear on Capitol Hill" into the GTC keynote cluster through one CNBC member.
+    - Centroid against centroid merged three separate data breaches on live data: averaging strips what makes each story distinct.
+    - A match that leans on wording (the semantic band or lexical rules) also treats the LLM's entities of each classified cluster as its subjects for the entity-conflict guard: templated headlines ("Osaic Wealth data breach affects 3.3M individuals" / "Proliance Surgeons data breach affects 1.69M individuals") share five title words at cos ≈ 0.88. With an LLM configured, such merges wait until both clusters are classified, and clusters classified since the last pass are checked again. Without an LLM the curated entity list is all there is.
 
-    The one-way check folded "Huang to appear on Capitol Hill" into the GTC keynote cluster through one CNBC member. The kept cluster has more outlets, then more articles, then the earlier first sighting. Each rank run checks clusters updated since the last successful rank run (minus 30 min); `pnpm job merge` checks the whole 72 h window.
+    The kept cluster has more outlets, then more articles, then the earlier first sighting. Each rank run checks clusters updated or classified since the last successful rank run (minus 30 min); `pnpm job merge` checks the whole 72 h window.
 
 43. **What a merge moves:**
     - articles, reactions (deduplicated per device and emoji), shares, Top-5 history (deduplicated per snapshot) and `digests.cluster_ids`;
@@ -246,3 +247,11 @@ techpulse/
 
 44. A cluster's `first_seen_at` is the earliest fetch among its members, so re-clustering or merging never makes a story look newer than when we first saw it.
 45. **Cold start:** on a fresh database every cluster is first seen within the last hour or two, so the `first_seen_at − 6h` floor briefly treats week-old articles as 6–8 h old. With assumption 37 they only rank if they carry coverage or engagement, and the effect fades after the first day of ingest.
+
+### Gemini live (Phase 3 follow-up, 2026-12-03)
+
+46. **Free-tier embedding quota is 100 texts per minute per model**: every text in a batch counts as one request (quota id `EmbedContentRequestsPerMinutePerUserPerProjectPerModel-FreeTier`). `EMBED_TEXTS_PER_MINUTE` (default 100) paces batches in a sliding 60 s window. A 429 whose `RetryInfo` delay is ≤ 65 s is waited out; a longer one cools down that model only (at least 5 min), and a per-day quota cools it down as `quota`. A cold ingest of ~700 articles takes ~7 min to embed on the free tier.
+47. **Semantic thresholds are 0.92 / 0.86** (the env defaults; SPEC starts at 0.86 / 0.78). Measured on 730 live articles with `gemini-embedding-2`: unrelated tech headlines score 0.65–0.82, different stories of one type (breaches, funding rounds, papers) up to ~0.90, and the same story ≥ 0.92. The spec values built 32-outlet clusters.
+48. **Similarity to a cluster is the weaker of its centroid and its closest member.** An averaged centroid drifts towards "generic tech news" and pulled in unrelated articles; the member term also stops one close article from attaching a story far from the cluster's centre.
+49. **A cluster's representative is its most central headline** (content ok first, plus 0.1 × source weight, then earliest), so a newsletter roundup ("The Download: …") or a niche outlet no longer headlines a story.
+50. **Entities only assist a semantic-band match when the headlines also share a word**: two IBM posts on the Hugging Face blog matched at 0.861 on shared entities alone.

@@ -30,16 +30,38 @@ const THINKING: Record<ThinkingLevel, GeminiThinkingLevel> = {
   high: GeminiThinkingLevel.HIGH,
 };
 
+/**
+ * Which quota a 429 hit and how long Google asks us to wait, from the error body's
+ * google.rpc details (`QuotaFailure.violations[].quotaId`, `RetryInfo.retryDelay`), e.g.
+ * `EmbedContentRequestsPerMinutePerUserPerProjectPerModel-FreeTier` and `"10s"`.
+ */
+export function geminiQuotaInfo(body: string): { quotaId?: string; retryAfterMs?: number } {
+  const quotaId = /"quotaId"\s*:\s*"([^"]+)"/.exec(body)?.[1];
+  const delay =
+    /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/.exec(body)?.[1] ??
+    /retry in (\d+(?:\.\d+)?)s/i.exec(body)?.[1];
+  return {
+    ...(quotaId ? { quotaId } : {}),
+    ...(delay ? { retryAfterMs: Math.ceil(Number(delay) * 1000) } : {}),
+  };
+}
+
 export function toGeminiError(err: unknown): ProviderError {
   if (err instanceof ProviderError) return err;
   if (err instanceof ApiError) {
-    const message = errorMessage(err).replace(/\s+/g, ' ').slice(0, 400);
-    // Daily free-tier exhaustion is also a 429, but retrying today is pointless.
-    const kind =
-      err.status === 429 && /per ?day|PerDay|daily/i.test(message)
-        ? 'quota'
-        : kindForStatus(err.status);
-    return new ProviderError(`Gemini ${err.status}: ${message}`, kind, err.status);
+    const body = errorMessage(err);
+    const { quotaId, retryAfterMs } = err.status === 429 ? geminiQuotaInfo(body) : {};
+    // A per-minute limit is worth waiting out; daily free-tier exhaustion is also a 429,
+    // but retrying today is pointless.
+    const daily = /per ?day|daily/i.test(quotaId ?? body);
+    const kind = err.status === 429 && daily ? 'quota' : kindForStatus(err.status);
+    const message = body.replace(/\s+/g, ' ').slice(0, 300);
+    return new ProviderError(
+      `Gemini ${err.status}${quotaId ? ` (${quotaId})` : ''}: ${message}`,
+      kind,
+      err.status,
+      retryAfterMs,
+    );
   }
   if (err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError')) {
     return new ProviderError('Gemini request timed out', 'network');
@@ -138,7 +160,9 @@ export function createGeminiEmbedder(env: Env, apiKey: string): EmbeddingProvide
     name: 'gemini',
     model: env.EMBEDDING_MODEL,
     dimensions,
-    maxBatch: 64,
+    // The free tier counts every text as a request (100/min per model).
+    maxBatch: Math.min(64, env.EMBED_TEXTS_PER_MINUTE),
+    maxPerMinute: env.EMBED_TEXTS_PER_MINUTE,
     async embed(texts: string[], signal?: AbortSignal) {
       try {
         const res = await ai.models.embedContent({

@@ -150,6 +150,33 @@ describe('generateText', () => {
     expect(row).toMatchObject({ calls: 3, failures: 3 });
   });
 
+  it('waits as long as the provider asks before retrying a per-minute limit', async () => {
+    const { provider, requests } = scripted([
+      new ProviderError('per-minute limit', 'rate_limit', 429, 10_000),
+      'ok',
+    ]);
+    setLLMProvidersForTesting({ llm: provider });
+    expect((await generateText({ feature: 'chat', prompt: 'q', now: NOW })).data).toBe('ok');
+    expect(requests).toHaveLength(2);
+    expect(sleep).toHaveBeenCalledWith(10_250);
+  });
+
+  it('cools down only the rate-limited model', async () => {
+    const limited: EmbeddingProvider = {
+      ...createMockEmbedder(768),
+      embed: async () => {
+        throw new ProviderError('per-minute limit', 'rate_limit', 429, 10_000);
+      },
+    };
+    setLLMProvidersForTesting({ embedder: limited });
+    expect(await embedTexts(['x'], { now: NOW })).toMatchObject({ reason: 'quota' });
+    expect(llmStatus().coolingDownUntil).not.toBeNull();
+    // Generation runs on another model of the same provider and is unaffected.
+    expect((await generateText({ feature: 'chat', prompt: 'q', now: NOW })).data).toBe(
+      'Mock response.',
+    );
+  });
+
   it('does not retry quota or bad-request errors', async () => {
     const quota = scripted([new ProviderError('out of credits', 'quota', 402)]);
     setLLMProvidersForTesting({ llm: quota.provider });
@@ -185,6 +212,17 @@ describe('embedTexts', () => {
     }
     const [row] = await usageRows();
     expect(row).toMatchObject({ feature: 'embed', calls: 3 });
+  });
+
+  it('paces batches to the per-minute limit', async () => {
+    const base = createMockEmbedder(768);
+    setLLMProvidersForTesting({ embedder: { ...base, maxBatch: 2, maxPerMinute: 3 } });
+    const res = await embedTexts(['a', 'b', 'c', 'd', 'e'], { now: NOW });
+    expect(res.vectors.every((v) => v !== null)).toBe(true);
+    // 2 texts, then 2 more would exceed 3/min: wait for the first booking to expire.
+    const waits = vi.mocked(sleep).mock.calls.map(([ms]) => ms);
+    expect(waits.length).toBeGreaterThanOrEqual(1);
+    expect(waits.every((ms) => ms > 59_000 && ms <= 60_250)).toBe(true);
   });
 
   it('nulls invalid vectors instead of storing them', async () => {
