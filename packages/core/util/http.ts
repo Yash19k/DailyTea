@@ -28,6 +28,8 @@ export interface HttpOptions {
   lastModified?: string | null;
   /** 'manual' returns 3xx responses instead of following them. */
   redirect?: 'follow' | 'manual';
+  /** Keep the raw bytes in `bytes` (images) instead of decoding `body` as text. */
+  binary?: boolean;
 }
 
 export interface HttpResult {
@@ -38,6 +40,8 @@ export interface HttpResult {
   url: string;
   headers: Headers;
   body: string;
+  /** Raw body, only with `binary: true` (then `body` is empty). */
+  bytes?: Uint8Array;
   etag: string | null;
   lastModified: string | null;
 }
@@ -68,8 +72,8 @@ function charsetOf(contentType: string | null): string {
   return (m?.[1] ?? 'utf-8').toLowerCase();
 }
 
-async function readBody(res: Response, maxBytes: number, url: string): Promise<string> {
-  if (!res.body) return '';
+async function readBytes(res: Response, maxBytes: number, url: string): Promise<Uint8Array> {
+  if (!res.body) return new Uint8Array(0);
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -89,6 +93,10 @@ async function readBody(res: Response, maxBytes: number, url: string): Promise<s
     bytes.set(c, offset);
     offset += c.byteLength;
   }
+  return bytes;
+}
+
+function decodeBody(res: Response, bytes: Uint8Array): string {
   let decoder: TextDecoder;
   try {
     decoder = new TextDecoder(charsetOf(res.headers.get('content-type')));
@@ -137,15 +145,18 @@ export async function httpRequest(url: string, opts: HttpOptions = {}): Promise<
         await res.body?.cancel().catch(() => undefined);
         lastError = new HttpError(`HTTP ${res.status}`, res.status, url);
       } else {
-        const body =
-          method === 'HEAD' || res.status === 304 ? '' : await readBody(res, maxBytes, url);
+        const bytes =
+          method === 'HEAD' || res.status === 304
+            ? new Uint8Array(0)
+            : await readBytes(res, maxBytes, url);
         return {
           status: res.status,
           ok: res.ok,
           notModified: res.status === 304,
           url: res.url || url,
           headers: res.headers,
-          body,
+          body: opts.binary ? '' : decodeBody(res, bytes),
+          ...(opts.binary ? { bytes } : {}),
           etag: res.headers.get('etag'),
           lastModified: res.headers.get('last-modified'),
         };

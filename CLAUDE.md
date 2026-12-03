@@ -18,6 +18,7 @@ assumptions: [PLAN.md](PLAN.md).
 
 ```
 apps/web/            Next.js site + API route handlers (thin: validate → call core → respond)
+  e2e/               Playwright specs + seed (.mts), run against TEST_DATABASE_URL
 packages/core/       ALL domain logic, framework-free, consumed as TS source (no build step)
   env.ts             zod-validated env (getEnv / requireEnv); empty "KEY=" means unset
   shared/            client-safe constants/types/time/format (no Node imports!)
@@ -46,7 +47,7 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 | Web dev server                    | `pnpm dev` → http://localhost:3000                                                             |
 | Typecheck / lint / unit tests     | `pnpm typecheck` / `pnpm lint` / `pnpm test` (all three: `pnpm check`)                         |
 | DB integration tests (DB up)      | `pnpm test:int` (local `TEST_DATABASE_URL` only; truncates tables)                             |
-| E2E (Playwright, LLM mocked)      | `pnpm test:e2e`                                                                                |
+| E2E (Playwright, LLM mocked)      | `pnpm test:e2e` (DB up; builds `.next`, serves :3100, seeds `TEST_DATABASE_URL`)               |
 | Seed sources into DB              | `pnpm seed` (`--sync` to update url/type/config of existing)                                   |
 | Check every source live           | `pnpm sources:check`                                                                           |
 | Full local ingest + report        | `pnpm ingest:once`                                                                             |
@@ -64,10 +65,12 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 - Raw SQL via drizzle `sql` returns pg types: cast counts with `::int`, ids with `::text` when needed.
 - Logging: `getLogger('module')` inside functions (the root logger is swappable; don't create children at module top level).
 - Never serve `articles.content_text`; UI shows headline, outlet, ≤30-word excerpt, AI summaries, link to original.
+- No publisher images: only favicons, through `/api/favicon` (known outlet domains only, letter tile otherwise). Keep `next/image` without `remotePatterns`, or it becomes an open proxy.
+- Feed filters live in the URL (`parseFeedFilters` / `feedFiltersToQuery` in `shared/feed.ts`); on `/` client components change them with `history.pushState` (`FilterLink`), so every view stays linkable.
 - Every LLM call goes through `llm/client.ts` (caps, usage, backoff, zod) and must have a fallback.
 - Tests never call real LLMs: both Vitest configs force `LLM_PROVIDER=mock` / `EMBEDDING_PROVIDER=mock`. Swap providers with `setLLMProvidersForTesting`, script replies with `setMockResponder(feature, fn)`.
 - Tests live next to code as `*.test.ts`; DB integration tests are `*.int.test.ts` and use `TEST_DATABASE_URL` (`test/db.ts#resetDb` between tests). Parser tests use small synthetic fixtures, never saved copies of real pages.
-- Phase gate: `pnpm check` + `pnpm test:int` + a live run (`pnpm sources:check` / `pnpm ingest:once`) before committing.
+- Phase gate: `pnpm check` + `pnpm test:int` + a live run (`pnpm sources:check` / `pnpm ingest:once`) before committing; `pnpm test:e2e` too after web changes.
 - Outbound HTTP only through `util/http.ts` (honest `TechPulseBot` UA, per-host limit, retries). Never spoof a User-Agent or work around a site's 403/429 — disable the source and document it instead.
 - Commits: clear imperative messages; no AI attribution lines.
 
@@ -98,6 +101,11 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 - **`@google/genai` retries only if `retryOptions` is passed** — we don't; `llm/client.ts` owns retries, cooldowns and usage accounting.
 - **Porter stems ≠ Postgres `english` stems** ("release" → `releas` vs `relea`): send unstemmed words (`titleWords`) to `to_tsquery`; use stems (`titleTokens`) only for Jaccard.
 - **Readability always returns _something_** (page chrome like "Menu" for empty pages): `extract.ts` treats < 140 chars as `failed`, < 600 as `paywalled`.
+- **`loading.tsx` makes every page below it stream**, and a streamed page keeps status 200: `notFound()` answered 200 and `permanentRedirect()` could not send a 308. It lives only in `app/(home)/`; story and about pages render whole.
+- **Playwright files are `.mts`**: `apps/web` is not `"type": "module"`, so Playwright would load a `.ts` config or spec as CJS, and core's `import.meta` (`db/migrator.ts`) fails to compile there. Import e2e siblings as `./x.mjs`. Global setup must restore any env it changes: workers inherit `process.env` and re-run the config's DB guard.
+- **Playwright drives the installed Chrome** (`channel: 'chrome'`, no browser download); `PW_CHANNEL=` switches to Playwright's bundled Chromium.
+- **`next build` skips ESLint** (`eslint.ignoreDuringBuilds`): the Next plugin can't find the root flat config, and root `pnpm lint` covers `apps/web`.
+- **Windows: stopping a background `pnpm start` leaves its `node` child listening.** Kill the PID from `netstat -ano | grep ":3000 "`. Stop any `next start` before `pnpm test:e2e`, which rebuilds `.next`.
 
 ## Source notes (verified live — see `pnpm sources:check`)
 

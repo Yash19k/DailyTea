@@ -1,1 +1,109 @@
 @import 'tailwindcss';
+
+/*
+ * "Newsroom terminal": dark-first, one hot accent, monospace for numbers.
+ * :root is the dark theme (also what you get without JavaScript); next-themes adds
+ * `.light` / `.dark` to <html>. Every text colour meets WCAG AA on bg and surface.
+ */
+:root,
+.dark {
+  color-scheme: dark;
+  --bg: #0a0a0b;
+  --surface: #111113;
+  --surface-2: #18181b;
+  --border: #26262b;
+  --border-strong: #3a3a42;
+  --fg: #ededef;
+  --muted: #a0a0ab;
+  --accent: #ff7a1a;
+  --accent-fg: #0a0a0b;
+  --accent-text: #ff8a33;
+  --accent-soft: rgb(255 122 26 / 0.12);
+  --ok: #4ade80;
+  --bad: #f87171;
+  --ring: #ff8a33;
+}
+
+.light {
+  color-scheme: light;
+  --bg: #fafaf9;
+  --surface: #ffffff;
+  --surface-2: #f4f4f5;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --fg: #18181b;
+  --muted: #52525b;
+  --accent: #c2410c;
+  --accent-fg: #ffffff;
+  --accent-text: #c2410c;
+  --accent-soft: rgb(194 65 12 / 0.08);
+  --ok: #15803d;
+  --bad: #b91c1c;
+  --ring: #c2410c;
+}
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-ok: var(--ok);
+  --color-bad: var(--bad);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, 'SFMono-Regular', Menlo, monospace;
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 7rem;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+  }
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

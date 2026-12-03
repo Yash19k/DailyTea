@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addDays,
   formatDigestDate,
+  formatIstDateTime,
   isDateString,
   isNightCadence,
   isQuietHours,
@@ -82,5 +83,13 @@ describe('IST helpers', () => {
     expect(resolveDateParam('yesterday')).toBeUndefined();
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+  });
+});
+
+describe('formatIstDateTime', () => {
+  it('formats in IST with a 24-hour clock', () => {
+    expect(formatIstDateTime('2026-12-03T10:35:00Z')).toBe('3 Dec 2026, 16:05 IST');
+    expect(formatIstDateTime(new Date('2026-12-31T19:00:00Z'))).toBe('1 Jan 2027, 00:30 IST');
+    expect(formatIstDateTime('not a date')).toBe('');
   });
 });

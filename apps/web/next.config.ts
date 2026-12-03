@@ -29,6 +29,9 @@ if (repoRoot !== process.cwd()) {
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // `pnpm lint` checks the whole repo with the flat config at the root; next build's own
+  // lint pass runs from apps/web and can't resolve that config's Next.js settings.
+  eslint: { ignoreDuringBuilds: true },
   // packages/core ships TypeScript source.
   transpilePackages: ['@techpulse/core'],
   // Node-only libraries: keep them out of the server bundle and require() them at runtime.
@@ -47,8 +50,20 @@ const nextConfig: NextConfig = {
   ],
   outputFileTracingRoot: repoRoot,
   turbopack: { root: repoRoot },
-  images: {
-    remotePatterns: [{ protocol: 'https', hostname: '**' }],
+  // No remote image patterns: outlet icons come through /api/favicon, which only fetches
+  // icons of outlets we store (an open `**` pattern would make /_next/image a public proxy).
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          { key: 'X-Content-Type-Options', value: 'nosniff' },
+          { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'X-Frame-Options', value: 'DENY' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+        ],
+      },
+    ];
   },
 };
 

@@ -22,8 +22,8 @@ pnpm ingest:once                # seed sources + fetch them all into the local D
 pnpm dev                        # http://localhost:3000
 ```
 
-Run `pnpm check` (typecheck + lint + unit tests) and `pnpm test:int` (DB integration tests,
-needs `pnpm db:up`) before committing.
+Run `pnpm check` (typecheck + lint + unit tests), `pnpm test:int` (DB integration tests,
+needs `pnpm db:up`) and, after web changes, `pnpm test:e2e` before committing.
 
 ### Sources
 
@@ -73,6 +73,25 @@ pnpm report:hot                 # re-rank the local DB and print the top 10 with
 ```
 
 The weights were tuned on live data (PLAN.md assumption 37). They are stored in the database, so the admin page can change them without a deploy. A breaking-news alert needs a story in the top 3 % that 6 or more outlets cover. At most two go out a day, and none at night (23:00–07:30 IST).
+
+### The site
+
+`pnpm dev` serves the site at http://localhost:3000 (`pnpm build && pnpm start` for a production build).
+
+- **`/`**: the Top 5 strip, then the feed. Category tabs, a time window (6h / 24h / 7d) and a sort (hot / new / most covered) live in the URL, so every view can be linked. Search looks back 7 days. On a desktop, `j` / `k` move between stories and `/` jumps to search.
+- **`/story/<id>`**: one story with every outlet that covered it, the discussion links (HN, Lobsters, Bluesky), its tags and related stories. Links to stories that were later merged redirect to the surviving story.
+- **`/about`**: how the pipeline and ranking work (with the live weights), the health of every source, and the rules for publishers.
+
+The site shows headlines, outlets, short feed excerpts (≤ 30 words) and outlet favicons, and always links to the original article. It never shows article text or publisher images. The JSON API behind it is `GET /api/feed`, `/api/story/<id>` and `/api/top5`; errors look like `{ "error": { "code": "…", "message": "…" } }`.
+
+```bash
+pnpm test:e2e                   # Playwright: production build on a seeded test DB, LLM mocked
+```
+
+The end-to-end tests wipe and seed `TEST_DATABASE_URL` (local only), build the app and serve it
+on port 3100. They use your installed Google Chrome; run with `PW_CHANNEL=` to use Playwright's own
+Chromium instead (`pnpm --filter @techpulse/web exec playwright install chromium` first).
+On a phone profile, Lighthouse scores the home page 98 for performance and 100 for accessibility.
 
 ## Documentation
 

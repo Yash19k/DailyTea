@@ -174,6 +174,14 @@ export function formatDigestDate(dateStr: string): string {
   return `${SHORT_DAYS[dow]}, ${d} ${SHORT_MONTHS[m - 1]}`;
 }
 
+/** "3 Dec 2026, 16:05 IST": deterministic, so server and client render the same text. */
+export function formatIstDateTime(input: Date | string): string {
+  const date = input instanceof Date ? input : new Date(input);
+  if (!Number.isFinite(date.getTime())) return '';
+  const p = zonedParts(date, IST_TZ);
+  return `${p.day} ${SHORT_MONTHS[p.month - 1]} ${p.year}, ${pad(p.hour)}:${pad(p.minute)} IST`;
+}
+
 /** Monday (IST) of the week containing `date`, as `YYYY-MM-DD`. */
 export function weekStartOf(date: Date = new Date(), tz: string = IST_TZ): string {
   const p = zonedParts(date, tz);

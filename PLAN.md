@@ -58,12 +58,13 @@ Status legend: `[ ]` todo · `[x]` done · `[~]` built but not yet verified live
 
 ## Phase 5 — Web feed
 
-- [ ] Tailwind v4 + shadcn/ui primitives, "newsroom terminal" theme (dark-first, light mode, electric-orange accent), fonts
-- [ ] Core read models: feed query (category/window/sort/cursor/q/entity), story detail, related (centroid kNN)
-- [ ] `/` (header, Top 5 strip, sticky category tabs, window + sort, infinite feed), StoryCard, `/story/[id]`, `/about`
-- [ ] Skeletons, empty + error states, keyboard shortcuts (j/k/s/w and /), reduced motion, AA contrast
-- [ ] API: `GET /api/feed`, `GET /api/story/[id]`, `GET /api/top5`, consistent `{error:{code,message}}`
-- [ ] Verify: mobile Lighthouse ≥90 perf + a11y on `/` → commit
+- [x] "Newsroom terminal" theme on Tailwind v4 tokens (dark-first, light mode via `next-themes`, electric-orange accent with darker text variants for AA contrast), Geist + Geist Mono. Components are hand-rolled; the shadcn/ui primitives (sheet, toasts) come in Phase 6 with the nickname sheet and share flow, the first UI that needs them
+- [x] Core read models (`feed/`): feed query (category / window / sort / keyset cursor / `q` / entity), story detail (coverage, discussion, entities, related by centroid kNN), Top 5 (hot fallback until the Phase 6 picker), feed meta, favicon proxy
+- [x] `/` (header with "Updated …" and search, Top 5 strip, sticky category tabs, window + sort, infinite feed), StoryCard, `/story/[id]` (OpenGraph/Twitter metadata, 308 for merged ids, real 404s), `/about` (how it works, live ranking weights, source health, publisher policy)
+- [x] Skeletons, empty + error states, keyboard shortcuts (`j`/`k`, `/`; `s`/`w` arrive with summaries and sharing in Phase 6), reduced motion, AA contrast in both themes
+- [x] API: `GET /api/feed`, `GET /api/story/[id]`, `GET /api/top5`, `GET /api/favicon`; every error is `{error:{code,message}}`; security headers on every response
+- [x] Playwright e2e (`pnpm test:e2e`: production build on a seeded test DB, LLM mocked, mobile + desktop): home loads, tabs filter, window + sort, search, story page, 404, keyboard
+- [x] Verify: mobile Lighthouse ≥90 perf + a11y on `/` → commit (2026-12-03, Lighthouse 13.7, simulated mobile throttling, local `next start` on the live-ingested DB: `/` 98 performance / 100 accessibility / 96 best practices / 100 SEO; `/story/<id>` 96 / 100 / 100 / 100)
 
 ## Phase 6 — Summaries, Top 5, sharing
 
@@ -113,6 +114,7 @@ techpulse/
 │  │  └─ api/                        feed, story/[id]/{summary,chat,react,shared}, top5, trends, digest, quiz, push, admin/*
 │  ├─ components/                    StoryCard, Top5, SummaryPanel, ShareButton, NicknameSheet, ui/ (shadcn)
 │  ├─ lib/                           api client, device identity, share helpers, query keys
+│  ├─ e2e/                           Playwright tests (seeded test DB, LLM mocked)
 │  └─ public/                        icons, service worker
 ├─ packages/core/                    all domain logic (framework-free TypeScript, consumed as source)
 │  ├─ db/                            schema.ts, client.ts, migrate.ts, migrations/
@@ -131,7 +133,6 @@ techpulse/
 ├─ services/jobs/                    SAM app: thin Lambda handlers + template.yaml + esbuild build script
 ├─ services/wa-bot/                  OPTIONAL Baileys bot (Docker), off by default
 ├─ scripts/                          ingest-once, sources-check, seed, gen-vapid, calibrate-clusters, gen-tokens
-├─ e2e/                              Playwright smoke tests (LLM mocked)
 ├─ docs/                             screenshots, architecture.md (Mermaid)
 ├─ docker-compose.yml
 └─ CLAUDE.md  PLAN.md  README.md  SPEC.md  .env.example
@@ -255,3 +256,15 @@ techpulse/
 48. **Similarity to a cluster is the weaker of its centroid and its closest member.** An averaged centroid drifts towards "generic tech news" and pulled in unrelated articles; the member term also stops one close article from attaching a story far from the cluster's centre.
 49. **A cluster's representative is its most central headline** (content ok first, plus 0.1 × source weight, then earliest), so a newsletter roundup ("The Download: …") or a niche outlet no longer headlines a story.
 50. **Entities only assist a semantic-band match when the headlines also share a word**: two IBM posts on the Hugging Face blog matched at 0.861 on shared entities alone.
+
+### Web feed (Phase 5, 2026-12-03)
+
+51. **A story's time is `story_at`**: its earliest publish time, clamped to [first seen − 6 h, first seen]. An old article resurfacing today is news from today, and a future-dated one is not trusted. Windows (6h / 24h / 7d), the "new" sort and the cards all use it.
+52. **Keyset cursors, not offsets**: the last row's sort key plus its id, base64url JSON. Hot scores change on every rank run, so a page boundary can shift between requests; the client de-duplicates by id instead of locking a snapshot.
+53. **Top 5 until Phase 6**: without a `top_picks` snapshot for the IST day, the strip shows the five hottest tech-relevant, non-promotional stories from the last 36 h, at most two per category, skipping stories shared in the last 7 days. It is titled "Hottest right now" instead of "Picked for the group".
+54. **Favicons only, no publisher images**: cards and story pages show outlet favicons, never thumbnails (faster pages, no hotlinking, no copyright question). `/api/favicon` fetches through `util/http.ts` from Google's favicon service, and only for outlet domains stored in the last 30 days; anything else gets a letter tile, so the route is not an open proxy. For the same reason `next/image` has no `remotePatterns`.
+55. **Excerpts** are ≤ 30 words of the feed's own description. A description that only repeats the headline gets no excerpt; one that opens with the headline loses it unless the headline runs on into a sentence. `content_text` is never sent to the browser.
+56. **The first page is server-rendered**; filters and search change the URL with `history.pushState` and fetch `/api/feed` through TanStack Query, so tabs switch without a full navigation. Every filter is also a plain link and search is a GET form, so filtering and search work without JavaScript (only later pages need it).
+57. **Relative times render against the server's request time** on first paint (no hydration mismatch) and tick every minute after that; the tooltip shows the absolute IST time.
+58. **`loading.tsx` lives only in the `app/(home)` route group.** A `loading.tsx` above a page makes the page stream, and a streamed page cannot change its status: `notFound()` answered 200 and `permanentRedirect()` could not send a 308. Story and about pages render whole, so they return real 404s and 308s.
+59. **E2E runs a production build** (port 3100) against `TEST_DATABASE_URL`, seeded with four synthetic stories, with `LLM_PROVIDER=mock` and the installed Google Chrome (`PW_CHANNEL=` switches to Playwright's bundled Chromium). Favicon requests are answered in the browser, so the server makes no outbound requests during the tests.
