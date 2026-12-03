@@ -8,11 +8,11 @@ import { errorSummary } from '../util/errors';
 import { getLogger } from '../util/logger';
 
 /**
- * Engagement refresh (SPEC §5.6), every 20 min: for clusters first seen in the last 48 h,
+ * Engagement refresh (SPEC §5.6), in every 30-minute burst: for clusters first seen in the last 48 h,
  * re-pull HN points/comments (batched Algolia lookups), Bluesky counts of the known post
  * URIs and HF upvotes, then append a point to each cluster's `hot_components.history`
  * (last 12 kept). GitHub "stars today" comes from the hourly GitHub Trending ingest,
- * which updates repos it already has, rather than crawling github.com every 20 minutes.
+ * which updates repos it already has, rather than crawling github.com on every refresh.
  * Each service is refreshed only while its source is enabled; one failing service
  * doesn't stop the others.
  */

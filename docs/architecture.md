@@ -23,12 +23,12 @@ flowchart LR
 
     subgraph JOBS["Lambda jobs · Node 26 arm64 · services/jobs"]
       direction TB
-      DISPATCH["ingest-dispatch<br/>every 20 min"]
+      DISPATCH["ingest-dispatch<br/>every 30 min"]
       IW["ingest-worker<br/>fetch one source"]
       PW["process-worker<br/>extract → embed → cluster"]
       CLASSIFY["classify<br/>category · tags · entities"]
       ENGAGE["engagement<br/>HN / Bluesky / HF counts"]
-      RANK["rank every 15 min<br/>merge · hot score · why-hot chips · breaking"]
+      RANK["rank every 30 min<br/>merge · hot score · why-hot chips · breaking"]
       PICK["share-picker hourly<br/>Top 5 + summaries"]
       DAILY["digest 08:30 · trends hourly<br/>quiz Sun 10:00 · cleanup 03:00"]
       ADMINRUN["admin-run<br/>(run-now from /admin)"]
@@ -72,7 +72,7 @@ flowchart LR
 
 ## How a story gets to the group
 
-1. **Ingest.** Every 20 minutes (hourly at night), `ingest-dispatch` puts one message per due
+1. **Ingest.** Every 30 minutes (every 2 hours at night), `ingest-dispatch` puts one message per due
    source on the ingest queue. `ingest-worker` fetches the source through `util/http.ts`: an
    honest `DailyTeaBot` user agent, conditional requests and per-host limits. New articles go
    to the database and onto the process queue.

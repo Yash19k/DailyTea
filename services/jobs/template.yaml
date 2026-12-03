@@ -188,8 +188,8 @@ Resources:
           Type: ScheduleV2
           Properties:
             Name: dailytea-ingest-day
-            Description: Every 20 minutes, 07:00-23:59 IST
-            ScheduleExpression: cron(0/20 7-23 * * ? *)
+            Description: Every 30 minutes, 07:00-23:59 IST (the start of each burst)
+            ScheduleExpression: cron(0/30 7-23 * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
             RetryPolicy:
               MaximumRetryAttempts: 2
@@ -198,8 +198,8 @@ Resources:
           Type: ScheduleV2
           Properties:
             Name: dailytea-ingest-night
-            Description: Hourly, 00:00-06:59 IST (SPEC 12)
-            ScheduleExpression: cron(0 0-6 * * ? *)
+            Description: Every 2 hours, 00:00-06:59 IST
+            ScheduleExpression: cron(0 0,2,4,6 * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
             RetryPolicy:
               MaximumRetryAttempts: 2
@@ -271,11 +271,22 @@ Resources:
       Policies:
         - !Ref ReadParametersPolicy
       Events:
-        Every20Minutes:
+        Daytime:
           Type: ScheduleV2
           Properties:
-            Name: dailytea-classify
-            ScheduleExpression: cron(10/20 * * * ? *)
+            Name: dailytea-classify-day
+            Description: 4 min into each daytime burst (every 30 minutes, 07:00-23:59 IST)
+            ScheduleExpression: cron(4/30 7-23 * * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+            RetryPolicy:
+              MaximumRetryAttempts: 2
+              MaximumEventAgeInSeconds: 300
+        Night:
+          Type: ScheduleV2
+          Properties:
+            Name: dailytea-classify-night
+            Description: 4 min into each night burst (every 2 hours, 00:00-06:59 IST)
+            ScheduleExpression: cron(4 0,2,4,6 * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
             RetryPolicy:
               MaximumRetryAttempts: 2
@@ -298,11 +309,22 @@ Resources:
       Policies:
         - !Ref ReadParametersPolicy
       Events:
-        Every20Minutes:
+        Daytime:
           Type: ScheduleV2
           Properties:
-            Name: dailytea-engagement
-            ScheduleExpression: cron(5/20 * * * ? *)
+            Name: dailytea-engagement-day
+            Description: 2 min into each daytime burst (every 30 minutes, 07:00-23:59 IST)
+            ScheduleExpression: cron(2/30 7-23 * * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+            RetryPolicy:
+              MaximumRetryAttempts: 2
+              MaximumEventAgeInSeconds: 300
+        Night:
+          Type: ScheduleV2
+          Properties:
+            Name: dailytea-engagement-night
+            Description: 2 min into each night burst (every 2 hours, 00:00-06:59 IST)
+            ScheduleExpression: cron(2 0,2,4,6 * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
             RetryPolicy:
               MaximumRetryAttempts: 2
@@ -326,11 +348,22 @@ Resources:
       Policies:
         - !Ref ReadParametersPolicy
       Events:
-        Every15Minutes:
+        Daytime:
           Type: ScheduleV2
           Properties:
-            Name: dailytea-rank
-            ScheduleExpression: cron(12/15 * * * ? *)
+            Name: dailytea-rank-day
+            Description: 6 min into each daytime burst (every 30 minutes, 07:00-23:59 IST)
+            ScheduleExpression: cron(6/30 7-23 * * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+            RetryPolicy:
+              MaximumRetryAttempts: 2
+              MaximumEventAgeInSeconds: 300
+        Night:
+          Type: ScheduleV2
+          Properties:
+            Name: dailytea-rank-night
+            Description: 6 min into each night burst (every 2 hours, 00:00-06:59 IST)
+            ScheduleExpression: cron(6 0,2,4,6 * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
             RetryPolicy:
               MaximumRetryAttempts: 2
@@ -357,8 +390,8 @@ Resources:
           Type: ScheduleV2
           Properties:
             Name: dailytea-share-picker
-            Description: Hourly, 08:15-23:15 IST (after a rank run)
-            ScheduleExpression: cron(15 8-23 * * ? *)
+            Description: Hourly at :08, 08:08-23:08 IST (after the burst's rank run)
+            ScheduleExpression: cron(8 8-23 * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
             RetryPolicy:
               MaximumRetryAttempts: 2
@@ -386,7 +419,8 @@ Resources:
           Type: ScheduleV2
           Properties:
             Name: dailytea-cleanup
-            ScheduleExpression: cron(0 3 * * ? *)
+            Description: Daily at 04:10 IST, inside the 04:00 night burst
+            ScheduleExpression: cron(10 4 * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
             RetryPolicy:
               MaximumRetryAttempts: 2
@@ -440,12 +474,22 @@ Resources:
       Policies:
         - !Ref ReadParametersPolicy
       Events:
-        Hourly:
+        Daytime:
           Type: ScheduleV2
           Properties:
-            Name: dailytea-trends
-            Description: Hourly at :25 (after the :12 rank run's classify pass)
-            ScheduleExpression: cron(25 * * * ? *)
+            Name: dailytea-trends-day
+            Description: Hourly at :09, 07:09-23:09 IST (after the burst's classify pass)
+            ScheduleExpression: cron(9 7-23 * * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+            RetryPolicy:
+              MaximumRetryAttempts: 2
+              MaximumEventAgeInSeconds: 300
+        Night:
+          Type: ScheduleV2
+          Properties:
+            Name: dailytea-trends-night
+            Description: 9 min into each night burst (every 2 hours, 00:00-06:59 IST)
+            ScheduleExpression: cron(9 0,2,4,6 * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
             RetryPolicy:
               MaximumRetryAttempts: 2

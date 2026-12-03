@@ -1,6 +1,6 @@
 # DailyTea
 
-An AI & tech news radar for a WhatsApp group of CS students. Every 20 minutes it pulls the latest AI and tech news from 38 sources and merges duplicate coverage into one story. It ranks stories by how hot they are (and says why) and summarizes any story on demand. Each day it picks the 5 best stories to share, and posting one to the group takes one tap.
+An AI & tech news radar for a WhatsApp group of CS students. Every 30 minutes it pulls the latest AI and tech news from 38 sources and merges duplicate coverage into one story. It ranks stories by how hot they are (and says why) and summarizes any story on demand. Each day it picks the 5 best stories to share, and posting one to the group takes one tap.
 
 <p>
   <img src="docs/screenshots/home.png" alt="Home page: the Top 5 to share today, then the ranked feed" width="70%">
@@ -71,11 +71,11 @@ Without an LLM key everything still runs on fallbacks:
 
 ## How it works
 
-1. **Ingest.** Every 20 minutes (hourly at night) each source is fetched: RSS feeds, Hacker News, Hugging Face Papers, GitHub Trending, Google News searches, Lobsters, DEV, Bluesky and two scraped lab news pages.
+1. **Ingest.** Every 30 minutes (every 2 hours at night) each source is fetched: RSS feeds, Hacker News, Hugging Face Papers, GitHub Trending, Google News searches, Lobsters, DEV, Bluesky and two scraped lab news pages.
 2. **Process.** Each new article is read for internal use (never republished) and embedded. It joins the story it repeats, or starts a new one.
 3. **Classify.** The LLM gives each new story a category, tags and named entities.
-4. **Rank.** Every 15 minutes each story of the last 72 hours gets a hot score, a 0–100 hot meter and up to three "why it's hot" chips.
-5. **Pick.** Every hour from 08:15 to 23:15 IST the share picker chooses the Top 5 and pre-writes their summaries. At 08:30 IST the daily digest is stored and pushed.
+4. **Rank.** A few minutes after each ingest, each story of the last 72 hours gets a hot score, a 0–100 hot meter and up to three "why it's hot" chips.
+5. **Pick.** Every hour from 08:08 to 23:08 IST the share picker chooses the Top 5 and pre-writes their summaries. At 08:30 IST the daily digest is stored and pushed.
 6. **Share.** A tap builds the WhatsApp message on the phone and opens the share sheet.
 
 The diagram in [docs/architecture.md](docs/architecture.md) shows which AWS piece does each step.
@@ -144,7 +144,7 @@ The site shows headlines, outlets, short feed excerpts (≤ 30 words), AI summar
 
   Each is written once per version of the story and then cached; the hottest stories have their TL;DR ready before anyone asks. Without an LLM, or once the daily cap is used up, the panel shows a short excerpt of the article instead, labelled as such. Each device gets 30 new summaries a day; cached ones are free.
 
-- **Top 5 to share today** is picked every hour from 08:15 to 23:15 IST.
+- **Top 5 to share today** is picked every hour from 08:08 to 23:08 IST.
   - An LLM rates the 30 hottest stories for the group (new? does it matter? will it start a discussion? does it fit the group?) and writes a one-line hook. The pick mixes that rating with the hot meter.
   - It takes at most two stories per category, and includes a research or dev-tools story when there is a good one.
   - It skips anything close to what the group shared in the last 3 days, and changes only when a new story is clearly better.

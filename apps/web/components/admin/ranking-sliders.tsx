@@ -73,7 +73,7 @@ export function RankingSliders({
       setMessage(
         res.rerank
           ? 'Saved. Re-ranking now: the feed follows in a minute.'
-          : 'Saved. The next rank run (every 15 min) applies it.',
+          : 'Saved. The next rank run (every 30 min) applies it.',
       );
       router.refresh();
     } catch (err) {

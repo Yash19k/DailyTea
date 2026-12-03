@@ -65,8 +65,8 @@ export default async function AboutPage() {
       <Section id="how" title="How it works">
         <ol className="list-decimal space-y-2 pl-5">
           <li>
-            <strong>Collect.</strong> Every 20 minutes (hourly overnight) we read the feeds and
-            public APIs of AI labs, tech outlets, Hacker News, Bluesky, Hugging Face Papers and
+            <strong>Collect.</strong> Every 30 minutes (every 2 hours overnight) we read the feeds
+            and public APIs of AI labs, tech outlets, Hacker News, Bluesky, Hugging Face Papers and
             GitHub Trending.
           </li>
           <li>
@@ -79,8 +79,8 @@ export default async function AboutPage() {
             items out of the feed, and flags ads, which rank lower and are labelled.
           </li>
           <li>
-            <strong>Rank.</strong> Every 15 minutes each story gets a hot score (below) and up to
-            three chips saying why it’s hot.
+            <strong>Rank.</strong> A few minutes after each collection, each story gets a hot score
+            (below) and up to three chips saying why it’s hot.
           </li>
         </ol>
       </Section>

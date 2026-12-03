@@ -6,7 +6,7 @@ import { errorSummary } from '../util/errors';
 import { getLogger } from '../util/logger';
 
 /**
- * The `rank` job (every 15 min, SPEC §13.1): merge duplicate clusters touched since the
+ * The `rank` job (6 min into every 30-minute burst; SPEC §13.1 asks for 15): merge duplicate clusters touched since the
  * last successful run, re-score the 72 h window, then claim at most one breaking alert
  * and hand it to the notifier hook.
  */
