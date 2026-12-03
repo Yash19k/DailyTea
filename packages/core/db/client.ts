@@ -6,6 +6,7 @@ import { getEnv } from '../env';
 import { getLogger } from '../util/logger';
 import { RDS_CA_BUNDLE } from './rds-ca';
 import * as schema from './schema';
+import { guardStaleClients, type GuardablePool } from './stale';
 
 /**
  * One drizzle instance per process. Neon hosts use Neon's serverless driver (WebSocket
@@ -78,10 +79,12 @@ export function getDb(): Db {
   if (driver === 'neon') {
     const pool = new NeonPool(poolOptions);
     pool.on('error', (err: Error) => log.warn({ err }, 'idle neon client error'));
+    guardStaleClients(pool as unknown as GuardablePool);
     state = { pool, driver, db: drizzleNeon({ client: pool, schema }) as unknown as Db };
   } else {
     const pool = new pg.Pool({ ...poolOptions, allowExitOnIdle: true });
     pool.on('error', (err) => log.warn({ err }, 'idle pg client error'));
+    guardStaleClients(pool as unknown as GuardablePool);
     state = { pool, driver, db: drizzlePg({ client: pool, schema }) };
   }
   holder.__dailyteaDb = state;
