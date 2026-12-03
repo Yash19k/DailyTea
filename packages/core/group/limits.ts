@@ -11,6 +11,10 @@ export const RATE_LIMITS = {
   chat: { perDevice: 20, perIp: 100 },
   react: { perDevice: 120, perIp: 600 },
   shared: { perDevice: 40, perIp: 200 },
+  quiz: { perDevice: 40, perIp: 400 },
+  push: { perDevice: 30, perIp: 150 },
+  /** Admin login attempts (the token is 32+ random characters; this just stops hammering). */
+  'admin-login': { perDevice: 10, perIp: 30 },
 } as const;
 
 export type LimitedRoute = keyof typeof RATE_LIMITS;

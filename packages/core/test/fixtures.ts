@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm';
 import { getDb } from '../db/client';
 import {
   articles,
@@ -62,4 +63,45 @@ export function unitVector(components: Record<number, number>): number[] {
   for (const [i, x] of Object.entries(components)) v[Number(i)] = x;
   const norm = Math.hypot(...v);
   return v.map((x) => x / norm);
+}
+
+let storySeq = 0;
+
+/**
+ * A displayable story: a cluster plus one representative article from `source`
+ * (`firstSeenAt` defaults to 2 h before `now`).
+ */
+export async function addStory(
+  source: Source,
+  title: string,
+  o: { now?: Date; hoursOld?: number; cluster?: Partial<NewCluster>; article?: Partial<NewArticle> } = {},
+): Promise<Cluster> {
+  storySeq++;
+  const now = o.now ?? new Date();
+  const at = new Date(now.getTime() - (o.hoursOld ?? 2) * 3_600_000);
+  const c = await addCluster({
+    title,
+    firstSeenAt: at,
+    earliestPublishedAt: at,
+    lastUpdatedAt: at,
+    sourceCount: 1,
+    searchText: title,
+    ...o.cluster,
+  });
+  const a = await addArticle(source, {
+    title,
+    clusterId: c.id,
+    outletDomain: `outlet${storySeq}.example.com`,
+    outlet: `Outlet ${storySeq}`,
+    publishedAt: at,
+    fetchedAt: at,
+    excerpt: `${title}: what happened.`,
+    ...o.article,
+  });
+  const [row] = await getDb()
+    .update(clusters)
+    .set({ representativeArticleId: a.id })
+    .where(eq(clusters.id, c.id))
+    .returning();
+  return row!;
 }

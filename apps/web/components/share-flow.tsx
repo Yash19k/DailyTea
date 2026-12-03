@@ -32,12 +32,22 @@ import { useSiteConfig } from './site-config';
  */
 
 export type ShareChannel = 'whatsapp' | 'copy';
-export type ShareTarget = Pick<StoryCardData, 'id' | 'title' | 'url' | 'sourceCount' | 'share'>;
+export type ShareTarget = Pick<StoryCardData, 'id' | 'title' | 'url' | 'sourceCount' | 'share'> & {
+  /** A ready message (the daily digest); stories build theirs from the card. */
+  text?: string;
+  /** Where "Yes" is recorded (answers `{ lastShared }`); default: the story's share route. */
+  recordUrl?: string;
+};
 
 interface ShareFlowApi {
   share(story: ShareTarget, channel: ShareChannel): void;
   /** Shares recorded from this page view (shown before the server data catches up). */
   localShares: ReadonlyMap<string, LastShared>;
+  /**
+   * The nickname, asking for it once on this device (SPEC §11.2: "on first interaction").
+   * Resolves null when the user skips (or skipped before).
+   */
+  askNickname(): Promise<string | null>;
 }
 
 const ShareFlowContext = createContext<ShareFlowApi | null>(null);
@@ -57,6 +67,7 @@ export function useShareText(): (story: ShareTarget) => string {
   const { shareLinkTarget, siteUrl } = useSiteConfig();
   return useCallback(
     (story: ShareTarget) =>
+      story.text ??
       storyShareText({
         headline: story.title,
         hook: story.share.hook,
@@ -69,7 +80,7 @@ export function useShareText(): (story: ShareTarget) => string {
 }
 
 /** Opens WhatsApp with the message; resolves false when the user cancelled the share sheet. */
-function openWhatsApp(text: string): Promise<boolean> {
+export function openWhatsApp(text: string): Promise<boolean> {
   const url = waMeUrl(text);
   const touch = window.matchMedia('(pointer: coarse)').matches;
   if (touch && typeof navigator.share === 'function') {
@@ -88,7 +99,7 @@ function openWhatsApp(text: string): Promise<boolean> {
   return Promise.resolve(true);
 }
 
-async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     return true;
@@ -108,12 +119,12 @@ type Ask =
 export function ShareFlowProvider({ children }: { children: ReactNode }) {
   const buildText = useShareText();
   const [ask, setAsk] = useState<Ask | null>(null);
-  /** The nickname sheet; `then` records the share once a name is chosen (or skipped). */
-  const [naming, setNaming] = useState<{
-    story: ShareTarget;
-    channel: ShareChannel;
-    then: 'record' | 'rename';
-  } | null>(null);
+  /** The nickname sheet; `then` says what happens once a name is chosen (or skipped). */
+  const [naming, setNaming] = useState<
+    | { then: 'record' | 'rename'; story: ShareTarget; channel: ShareChannel }
+    | { then: 'ask'; resolve: (name: string | null) => void }
+    | null
+  >(null);
   const [localShares, setLocalShares] = useState<ReadonlyMap<string, LastShared>>(new Map());
   // Only shown inside the prompt, which never renders on the server: no hydration mismatch.
   const [nickname, setNickname] = useState<string | null>(() =>
@@ -139,7 +150,7 @@ export function ShareFlowProvider({ children }: { children: ReactNode }) {
       setAsk({ step: 'saving', story, channel });
       try {
         const { lastShared } = await postJson<{ lastShared: LastShared }>(
-          `/api/story/${story.id}/shared`,
+          story.recordUrl ?? `/api/story/${story.id}/shared`,
           { channel, nickname: name },
         );
         setLocalShares((prev) => new Map(prev).set(story.id, lastShared));
@@ -172,7 +183,16 @@ export function ShareFlowProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(timer);
   }, [ask]);
 
-  const api = useMemo(() => ({ share, localShares }), [share, localShares]);
+  const askNickname = useCallback((): Promise<string | null> => {
+    const name = getNickname();
+    if (name || nicknameSkipped()) return Promise.resolve(name);
+    return new Promise((resolve) => setNaming({ then: 'ask', resolve }));
+  }, []);
+
+  const api = useMemo(
+    () => ({ share, localShares, askNickname }),
+    [share, localShares, askNickname],
+  );
 
   return (
     <ShareFlowContext.Provider value={api}>
@@ -194,12 +214,17 @@ export function ShareFlowProvider({ children }: { children: ReactNode }) {
           const name = saveNickname(raw);
           setNickname(name);
           if (naming?.then === 'record') void record(naming.story, naming.channel, name);
+          if (naming?.then === 'ask') naming.resolve(name);
           setNaming(null);
         }}
         onSkip={() => {
           if (naming?.then === 'record') {
             skipNickname();
             void record(naming.story, naming.channel, null);
+          }
+          if (naming?.then === 'ask') {
+            skipNickname();
+            naming.resolve(null);
           }
           setNaming(null);
         }}

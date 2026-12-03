@@ -1,0 +1,715 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  TechPulse jobs (SPEC 13.1): ingest dispatch + queue workers, scheduled pipeline jobs,
+  DLQs and alarms. Build with `pnpm --filter @techpulse/jobs build`, deploy with
+  `pnpm deploy:jobs`. Needs the techpulse-base stack (alerts topic) first.
+
+Parameters:
+  SsmPrefix:
+    Type: String
+    Default: /techpulse/prod/
+    Description: SSM path whose parameters become environment variables (SPEC 13.3).
+  DigestSchedule:
+    Type: String
+    Default: cron(30 8 * * ? *)
+    Description: When the daily digest is built and pushed, in IST (DIGEST_TIME, default 08:30).
+
+Globals:
+  Function:
+    Runtime: nodejs26.x
+    Architectures: [arm64]
+    CodeUri: dist/
+    MemorySize: 512
+    Timeout: 120
+    Environment:
+      Variables:
+        NODE_ENV: production
+        LOG_LEVEL: info
+        SSM_PREFIX: !Ref SsmPrefix
+        # Small pools: every warm container keeps its connections, and RDS t4g.micro
+        # allows ~80 in total.
+        DB_POOL_MAX: '2'
+        # Lambda starts Node with --no-experimental-require-module; jsdom's
+        # html-encoding-sniffer require()s the ESM-only @exodus/bytes. This is the
+        # override AWS documents (the runtime then drops its flag).
+        NODE_OPTIONS: --experimental-require-module
+        INGEST_QUEUE_URL: !Ref IngestQueue
+        PROCESS_QUEUE_URL: !Ref ProcessQueue
+    Tags:
+      project: techpulse
+
+Resources:
+  # ── Queues ─────────────────────────────────────────────────────────────────
+  IngestDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: techpulse-ingest-dlq
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  IngestQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: techpulse-ingest
+      # 6 x the worker timeout (AWS guidance for Lambda consumers).
+      VisibilityTimeout: 720
+      MessageRetentionPeriod: 86400
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt IngestDLQ.Arn
+        maxReceiveCount: 3
+
+  ProcessDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: techpulse-process-dlq
+      MessageRetentionPeriod: 1209600
+      SqsManagedSseEnabled: true
+
+  ProcessQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: techpulse-process
+      VisibilityTimeout: 1800
+      MessageRetentionPeriod: 172800
+      SqsManagedSseEnabled: true
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt ProcessDLQ.Arn
+        maxReceiveCount: 3
+
+  # ── Shared permissions ─────────────────────────────────────────────────────
+  ReadParametersPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Read TechPulse runtime configuration from SSM Parameter Store
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action:
+              - ssm:GetParametersByPath
+              - ssm:GetParameters
+              - ssm:GetParameter
+            Resource:
+              - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/techpulse/prod
+              - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/techpulse/prod/*
+
+  # ── Log groups (14-day retention, SPEC 12) ─────────────────────────────────
+  IngestDispatchLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/techpulse-ingest-dispatch
+      RetentionInDays: 14
+  IngestWorkerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/techpulse-ingest-worker
+      RetentionInDays: 14
+  ProcessWorkerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/techpulse-process-worker
+      RetentionInDays: 14
+  ClassifyLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/techpulse-classify
+      RetentionInDays: 14
+  EngagementLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/techpulse-engagement
+      RetentionInDays: 14
+  RankLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/techpulse-rank
+      RetentionInDays: 14
+  SharePickerLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/techpulse-share-picker
+      RetentionInDays: 14
+  CleanupLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/techpulse-cleanup
+      RetentionInDays: 14
+  DigestLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/techpulse-digest
+      RetentionInDays: 14
+  TrendsLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/techpulse-trends
+      RetentionInDays: 14
+  QuizLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/techpulse-quiz
+      RetentionInDays: 14
+  AdminRunLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/techpulse-admin-run
+      RetentionInDays: 14
+
+  # ── Ingestion ──────────────────────────────────────────────────────────────
+  IngestDispatch:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: techpulse-ingest-dispatch
+      Description: Queue the sources that are due, and articles stuck unprocessed
+      Handler: index.ingestDispatch
+      MemorySize: 256
+      Timeout: 60
+      LoggingConfig:
+        LogGroup: !Ref IngestDispatchLogs
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Policies:
+        - !Ref ReadParametersPolicy
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt IngestQueue.QueueName
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt ProcessQueue.QueueName
+      Events:
+        Daytime:
+          Type: ScheduleV2
+          Properties:
+            Name: techpulse-ingest-day
+            Description: Every 20 minutes, 07:00-23:59 IST
+            ScheduleExpression: cron(0/20 7-23 * * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+            RetryPolicy:
+              MaximumRetryAttempts: 2
+              MaximumEventAgeInSeconds: 300
+        Night:
+          Type: ScheduleV2
+          Properties:
+            Name: techpulse-ingest-night
+            Description: Hourly, 00:00-06:59 IST (SPEC 12)
+            ScheduleExpression: cron(0 0-6 * * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+            RetryPolicy:
+              MaximumRetryAttempts: 2
+              MaximumEventAgeInSeconds: 300
+
+  IngestWorker:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: techpulse-ingest-worker
+      Description: Fetch one source, upsert articles, queue the new ones
+      Handler: index.ingestWorker
+      MemorySize: 512
+      Timeout: 120
+      ReservedConcurrentExecutions: 3
+      LoggingConfig:
+        LogGroup: !Ref IngestWorkerLogs
+      Policies:
+        - !Ref ReadParametersPolicy
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt ProcessQueue.QueueName
+      Events:
+        Queue:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt IngestQueue.Arn
+            BatchSize: 1
+            ScalingConfig:
+              MaximumConcurrency: 3
+
+  ProcessWorker:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: techpulse-process-worker
+      Description: Extract, embed and cluster new articles
+      Handler: index.processWorker
+      MemorySize: 1024
+      Timeout: 300
+      # Embeddings are paced per process (free tier: 100 texts/min), so keep this low.
+      ReservedConcurrentExecutions: 2
+      LoggingConfig:
+        LogGroup: !Ref ProcessWorkerLogs
+      Policies:
+        - !Ref ReadParametersPolicy
+      Events:
+        Queue:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt ProcessQueue.Arn
+            BatchSize: 10
+            MaximumBatchingWindowInSeconds: 20
+            ScalingConfig:
+              MaximumConcurrency: 2
+
+  # ── Scheduled pipeline jobs (JOB_NAME picks the job from the registry) ─────
+  Classify:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: techpulse-classify
+      Description: Batch-classify new clusters and extract entities
+      Handler: index.scheduled
+      Timeout: 300
+      Environment:
+        Variables:
+          JOB_NAME: classify
+      LoggingConfig:
+        LogGroup: !Ref ClassifyLogs
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Policies:
+        - !Ref ReadParametersPolicy
+      Events:
+        Every20Minutes:
+          Type: ScheduleV2
+          Properties:
+            Name: techpulse-classify
+            ScheduleExpression: cron(10/20 * * * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+            RetryPolicy:
+              MaximumRetryAttempts: 2
+              MaximumEventAgeInSeconds: 300
+
+  Engagement:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: techpulse-engagement
+      Description: Refresh HN / Bluesky / GitHub / HF counts for clusters under 48 h old
+      Handler: index.scheduled
+      Timeout: 300
+      Environment:
+        Variables:
+          JOB_NAME: engagement
+      LoggingConfig:
+        LogGroup: !Ref EngagementLogs
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Policies:
+        - !Ref ReadParametersPolicy
+      Events:
+        Every20Minutes:
+          Type: ScheduleV2
+          Properties:
+            Name: techpulse-engagement
+            ScheduleExpression: cron(5/20 * * * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+            RetryPolicy:
+              MaximumRetryAttempts: 2
+              MaximumEventAgeInSeconds: 300
+
+  Rank:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: techpulse-rank
+      Description: Merge duplicate stories, hot scores, why-hot chips, breaking alert
+      Handler: index.scheduled
+      MemorySize: 1024
+      Timeout: 300
+      Environment:
+        Variables:
+          JOB_NAME: rank
+      LoggingConfig:
+        LogGroup: !Ref RankLogs
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Policies:
+        - !Ref ReadParametersPolicy
+      Events:
+        Every15Minutes:
+          Type: ScheduleV2
+          Properties:
+            Name: techpulse-rank
+            ScheduleExpression: cron(12/15 * * * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+            RetryPolicy:
+              MaximumRetryAttempts: 2
+              MaximumEventAgeInSeconds: 300
+
+  SharePicker:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: techpulse-share-picker
+      Description: Top 5 to share + pre-generated summaries
+      Handler: index.scheduled
+      Timeout: 600
+      Environment:
+        Variables:
+          JOB_NAME: share-picker
+      LoggingConfig:
+        LogGroup: !Ref SharePickerLogs
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Policies:
+        - !Ref ReadParametersPolicy
+      Events:
+        Hourly:
+          Type: ScheduleV2
+          Properties:
+            Name: techpulse-share-picker
+            Description: Hourly, 08:15-23:15 IST (after a rank run)
+            ScheduleExpression: cron(15 8-23 * * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+            RetryPolicy:
+              MaximumRetryAttempts: 2
+              MaximumEventAgeInSeconds: 300
+
+  Cleanup:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: techpulse-cleanup
+      Description: Daily pruning (SPEC 12)
+      Handler: index.scheduled
+      MemorySize: 256
+      Timeout: 300
+      Environment:
+        Variables:
+          JOB_NAME: cleanup
+      LoggingConfig:
+        LogGroup: !Ref CleanupLogs
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Policies:
+        - !Ref ReadParametersPolicy
+      Events:
+        Daily:
+          Type: ScheduleV2
+          Properties:
+            Name: techpulse-cleanup
+            ScheduleExpression: cron(0 3 * * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+            RetryPolicy:
+              MaximumRetryAttempts: 2
+              MaximumEventAgeInSeconds: 300
+
+  # ── V2 features (SPEC 11) ──────────────────────────────────────────────────
+  Digest:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: techpulse-digest
+      Description: Build today's digest (Top 5 + trending terms) and push the reminder
+      Handler: index.scheduled
+      MemorySize: 512
+      Timeout: 120
+      Environment:
+        Variables:
+          JOB_NAME: digest
+      LoggingConfig:
+        LogGroup: !Ref DigestLogs
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Policies:
+        - !Ref ReadParametersPolicy
+      Events:
+        Daily:
+          Type: ScheduleV2
+          Properties:
+            Name: techpulse-digest
+            Description: DIGEST_TIME (IST)
+            ScheduleExpression: !Ref DigestSchedule
+            ScheduleExpressionTimezone: Asia/Kolkata
+            RetryPolicy:
+              MaximumRetryAttempts: 2
+              MaximumEventAgeInSeconds: 600
+
+  Trends:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: techpulse-trends
+      Description: Hourly entity counts and the rising-trends snapshot
+      Handler: index.scheduled
+      MemorySize: 512
+      Timeout: 120
+      Environment:
+        Variables:
+          JOB_NAME: trends
+      LoggingConfig:
+        LogGroup: !Ref TrendsLogs
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Policies:
+        - !Ref ReadParametersPolicy
+      Events:
+        Hourly:
+          Type: ScheduleV2
+          Properties:
+            Name: techpulse-trends
+            Description: Hourly at :25 (after the :12 rank run's classify pass)
+            ScheduleExpression: cron(25 * * * ? *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+            RetryPolicy:
+              MaximumRetryAttempts: 2
+              MaximumEventAgeInSeconds: 300
+
+  Quiz:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: techpulse-quiz
+      Description: Weekly quiz from the week's top 20 stories
+      Handler: index.scheduled
+      MemorySize: 512
+      Timeout: 600
+      Environment:
+        Variables:
+          JOB_NAME: quiz
+      LoggingConfig:
+        LogGroup: !Ref QuizLogs
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Policies:
+        - !Ref ReadParametersPolicy
+      Events:
+        Weekly:
+          Type: ScheduleV2
+          Properties:
+            Name: techpulse-quiz
+            Description: Sundays 10:00 IST
+            ScheduleExpression: cron(0 10 ? * SUN *)
+            ScheduleExpressionTimezone: Asia/Kolkata
+            RetryPolicy:
+              MaximumRetryAttempts: 2
+              MaximumEventAgeInSeconds: 600
+
+  # /admin's run-now buttons: the web function invokes this asynchronously with { job }.
+  AdminRun:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: techpulse-admin-run
+      Description: Admin run-now (ingest dispatch, Top 5, digest, quiz, rank)
+      Handler: index.adminRun
+      MemorySize: 1024
+      Timeout: 900
+      ReservedConcurrentExecutions: 1
+      LoggingConfig:
+        LogGroup: !Ref AdminRunLogs
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+        MaximumEventAgeInSeconds: 3600
+      Policies:
+        - !Ref ReadParametersPolicy
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt IngestQueue.QueueName
+        - SQSSendMessagePolicy:
+            QueueName: !GetAtt ProcessQueue.QueueName
+
+  # ── Alarms → techpulse-alerts (SNS, from the base stack) ───────────────────
+  # The pipeline functions: the busiest function's error count per hour.
+  FunctionErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: techpulse-jobs-errors
+      AlarmDescription: A TechPulse job function failed more than 5 times in an hour.
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 5
+      EvaluationPeriods: 1
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !ImportValue techpulse-AlertsTopicArn
+      Metrics:
+        - Id: worst
+          Label: Errors in the worst function
+          Expression: MAX([e1, e2, e3, e4, e5, e6, e7, e8])
+          ReturnData: true
+        - Id: e1
+          ReturnData: false
+          MetricStat:
+            Period: 3600
+            Stat: Sum
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref IngestDispatch
+        - Id: e2
+          ReturnData: false
+          MetricStat:
+            Period: 3600
+            Stat: Sum
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref IngestWorker
+        - Id: e3
+          ReturnData: false
+          MetricStat:
+            Period: 3600
+            Stat: Sum
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref ProcessWorker
+        - Id: e4
+          ReturnData: false
+          MetricStat:
+            Period: 3600
+            Stat: Sum
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref Classify
+        - Id: e5
+          ReturnData: false
+          MetricStat:
+            Period: 3600
+            Stat: Sum
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref Engagement
+        - Id: e6
+          ReturnData: false
+          MetricStat:
+            Period: 3600
+            Stat: Sum
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref Rank
+        - Id: e7
+          ReturnData: false
+          MetricStat:
+            Period: 3600
+            Stat: Sum
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref SharePicker
+        - Id: e8
+          ReturnData: false
+          MetricStat:
+            Period: 3600
+            Stat: Sum
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref Cleanup
+
+  # The V2 feature functions: an alarm holds at most 10 metrics, so they get their own.
+  # These run rarely, so a single failure is worth an email.
+  FeatureErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: techpulse-feature-errors
+      AlarmDescription: A TechPulse digest, trends, quiz or admin-run invocation failed.
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 0
+      EvaluationPeriods: 1
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !ImportValue techpulse-AlertsTopicArn
+      Metrics:
+        - Id: worst
+          Label: Errors in the worst function
+          Expression: MAX([f1, f2, f3, f4])
+          ReturnData: true
+        - Id: f1
+          ReturnData: false
+          MetricStat:
+            Period: 3600
+            Stat: Sum
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref Digest
+        - Id: f2
+          ReturnData: false
+          MetricStat:
+            Period: 3600
+            Stat: Sum
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref Trends
+        - Id: f3
+          ReturnData: false
+          MetricStat:
+            Period: 3600
+            Stat: Sum
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref Quiz
+        - Id: f4
+          ReturnData: false
+          MetricStat:
+            Period: 3600
+            Stat: Sum
+            Metric:
+              Namespace: AWS/Lambda
+              MetricName: Errors
+              Dimensions:
+                - Name: FunctionName
+                  Value: !Ref AdminRun
+
+  DeadLettersAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: techpulse-dead-letters
+      AlarmDescription: Messages reached a TechPulse dead-letter queue (they failed 3 times).
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 0
+      EvaluationPeriods: 1
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !ImportValue techpulse-AlertsTopicArn
+      Metrics:
+        - Id: dlq
+          Label: Messages in the dead-letter queues
+          Expression: MAX([d1, d2])
+          ReturnData: true
+        - Id: d1
+          ReturnData: false
+          MetricStat:
+            Period: 300
+            Stat: Maximum
+            Metric:
+              Namespace: AWS/SQS
+              MetricName: ApproximateNumberOfMessagesVisible
+              Dimensions:
+                - Name: QueueName
+                  Value: !GetAtt IngestDLQ.QueueName
+        - Id: d2
+          ReturnData: false
+          MetricStat:
+            Period: 300
+            Stat: Maximum
+            Metric:
+              Namespace: AWS/SQS
+              MetricName: ApproximateNumberOfMessagesVisible
+              Dimensions:
+                - Name: QueueName
+                  Value: !GetAtt ProcessDLQ.QueueName
+
+Outputs:
+  IngestQueueUrl:
+    Value: !Ref IngestQueue
+  ProcessQueueUrl:
+    Value: !Ref ProcessQueue
+  IngestDeadLetterQueueUrl:
+    Value: !Ref IngestDLQ
+  ProcessDeadLetterQueueUrl:
+    Value: !Ref ProcessDLQ

@@ -31,11 +31,13 @@ export function Providers({
   renderedAt,
   shareLinkTarget,
   siteUrl,
+  vapidPublicKey,
   children,
 }: {
   renderedAt: number;
   shareLinkTarget: ShareLinkTarget;
   siteUrl: string;
+  vapidPublicKey: string | null;
   children: ReactNode;
 }) {
   const [queryClient] = useState(
@@ -46,7 +48,10 @@ export function Providers({
         },
       }),
   );
-  const config = useMemo(() => ({ shareLinkTarget, siteUrl }), [shareLinkTarget, siteUrl]);
+  const config = useMemo(
+    () => ({ shareLinkTarget, siteUrl, vapidPublicKey }),
+    [shareLinkTarget, siteUrl, vapidPublicKey],
+  );
   // Parent effects run after their children's: once this is set, every handler (and the
   // keyboard shortcuts) is attached. End-to-end tests wait for it.
   useEffect(() => {

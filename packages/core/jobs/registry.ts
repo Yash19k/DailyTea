@@ -1,10 +1,15 @@
+import { runDigest } from '../digest/service';
 import { classifyPending } from '../pipeline/classify';
 import { mergeDuplicateClusters } from '../pipeline/merge';
+import { pushBreaking } from '../push/breaking';
+import { runQuiz } from '../quiz/generate';
+import { runTrends } from '../trends';
+import { runCleanup } from './cleanup';
 import { refreshEngagement } from './engagement';
 import { runIngestAll, summarizeIngest } from './ingest';
 import { processAll } from './process';
 import { runRank, summarizeRank } from './rank';
-import type { JobStats } from './runner';
+import { runJob, type JobStats } from './runner';
 import { runSharePicker, summarizeSharePicker } from './share-picker';
 
 /**
@@ -44,13 +49,44 @@ export const JOBS = {
   }),
   rank: job({
     description: 'Merge duplicate clusters, then hot scores, why-hot chips, breaking alert',
-    run: (now) => runRank({ now }),
+    run: (now) =>
+      runRank({
+        now,
+        onBreaking: async (alert) => {
+          await pushBreaking(alert);
+        },
+      }),
     stats: summarizeRank,
   }),
   'share-picker': job({
     description: 'Pick the Top 5 to share (LLM rubric) and pre-generate their summaries',
     run: (now) => runSharePicker({ now }),
     stats: summarizeSharePicker,
+  }),
+  digest: job({
+    description: "Build today's digest (Top 5 + trending terms) and push the reminder",
+    run: (now) => runDigest({ now }),
+  }),
+  'digest-rebuild': job({
+    description: "Rebuild today's digest without pushing (a posted digest stays as it is)",
+    run: (now) => runDigest({ now, push: false }),
+  }),
+  trends: job({
+    description: 'Recount entities per hour and store the rising-trends snapshot',
+    run: (now) => runTrends({ now }),
+  }),
+  quiz: job({
+    description: "Generate this week's quiz (10 questions from the top 20 stories)",
+    run: (now) => runQuiz({ now }),
+  }),
+  'quiz-regenerate': job({
+    description: "Regenerate this week's quiz (its leaderboard starts over)",
+    run: (now) => runQuiz({ now, force: true }),
+  }),
+  cleanup: job({
+    description:
+      'Prune old data: article text after 14 days, untouched stories after 60 (SPEC §12)',
+    run: (now) => runCleanup({ now }),
   }),
   merge: job({
     description: 'Check every cluster in the 72 h window for duplicates and merge them',
@@ -63,4 +99,12 @@ export type JobName = keyof typeof JOBS;
 
 export function isJobName(name: string): name is JobName {
   return Object.hasOwn(JOBS, name);
+}
+
+/** Runs registered jobs one after another in this process, each recorded in job_runs. */
+export async function runJobsInProcess(names: readonly JobName[]): Promise<void> {
+  for (const name of names) {
+    const def = JOBS[name];
+    await runJob(name, ({ now }) => def.run(now), { stats: def.stats });
+  }
 }

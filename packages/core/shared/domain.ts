@@ -38,6 +38,29 @@ export const REACTION_META: Record<ReactionEmoji, { glyph: string; label: string
   brain: { glyph: '🧠', label: 'learned' },
 };
 
+export const isReactionEmoji = (value: unknown): value is ReactionEmoji =>
+  typeof value === 'string' && (REACTION_EMOJIS as readonly string[]).includes(value);
+
+/** Reactions on a story, by emoji (emoji nobody used are left out). */
+export type ReactionCounts = Partial<Record<ReactionEmoji, number>>;
+
+/** Known emoji with a positive count, in REACTION_EMOJIS order. */
+export function reactionCounts(raw: Record<string, number> | null | undefined): ReactionCounts {
+  const out: ReactionCounts = {};
+  for (const emoji of REACTION_EMOJIS) {
+    const n = Number(raw?.[emoji] ?? 0);
+    if (n > 0) out[emoji] = n;
+  }
+  return out;
+}
+
+/** Who reacted how (the story page, SPEC §11.2). */
+export interface Reactor {
+  nickname: string | null;
+  emojis: ReactionEmoji[];
+  at: string;
+}
+
 export type ShareChannel = 'whatsapp' | 'copy' | 'bot';
 
 export interface Engagement {

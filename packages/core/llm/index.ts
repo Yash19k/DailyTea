@@ -9,6 +9,7 @@ export {
   llmStatus,
   resetLLMProviders,
   setLLMProvidersForTesting,
+  streamText,
   type EmbedOutcome,
   type LLMCall,
   type LLMResult,

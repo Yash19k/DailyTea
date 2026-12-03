@@ -1,0 +1,209 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >-
+  TechPulse website: Next.js (standalone) on AWS Lambda with Lambda Web Adapter and a
+  streaming function URL, optionally behind CloudFront (EnableCdn). Deploy with
+  `pnpm deploy:web`.
+
+Parameters:
+  SsmPrefix:
+    Type: String
+    Default: /techpulse/prod/
+  EnableCdn:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: >-
+      Put CloudFront in front of the function URL. New AWS accounts must be verified by AWS
+      Support before they can create CloudFront distributions; until then the site is
+      served from the function URL itself.
+  OriginVerifyParameter:
+    Type: String
+    Default: /techpulse/web/ORIGIN_VERIFY_SECRET
+    Description: >-
+      SSM String parameter with the secret CloudFront adds to origin requests (outside
+      /techpulse/prod/, so only the CDN setup hands it to the function).
+  AdapterLayerVersion:
+    Type: Number
+    Default: 29
+    Description: Lambda Web Adapter layer version (arm64, published by AWS in every region).
+
+Conditions:
+  UseCdn: !Equals [!Ref EnableCdn, 'true']
+
+Resources:
+  WebLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/techpulse-web
+      RetentionInDays: 14
+
+  WebFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: techpulse-web
+      Description: TechPulse website (Next.js standalone behind Lambda Web Adapter)
+      CodeUri: dist/
+      Handler: run.sh
+      Runtime: nodejs26.x
+      Architectures: [arm64]
+      MemorySize: 1024
+      Timeout: 60
+      # Caps database connections too (each container keeps a pool of 2).
+      ReservedConcurrentExecutions: 10
+      Layers:
+        - !Sub arn:aws:lambda:${AWS::Region}:753240598075:layer:LambdaAdapterLayerArm64:${AdapterLayerVersion}
+      LoggingConfig:
+        LogGroup: !Ref WebLogs
+      Environment:
+        Variables:
+          AWS_LAMBDA_EXEC_WRAPPER: /opt/bootstrap
+          AWS_LWA_INVOKE_MODE: response_stream
+          AWS_LWA_PORT: '8080'
+          AWS_LWA_READINESS_CHECK_PROTOCOL: tcp
+          PORT: '8080'
+          HOSTNAME: 127.0.0.1
+          NODE_ENV: production
+          LOG_LEVEL: info
+          SSM_PREFIX: !Ref SsmPrefix
+          DB_POOL_MAX: '2'
+          # Which request header carries the caller's IP (apps/web/lib/request.ts).
+          CLIENT_IP_SOURCE: !If [UseCdn, cloudfront, function-url]
+          # With CloudFront, middleware.ts refuses requests without this secret header.
+          ORIGIN_VERIFY_SECRET:
+            !If [UseCdn, !Sub '{{resolve:ssm:${OriginVerifyParameter}}}', !Ref AWS::NoValue]
+          # /admin's run-now buttons invoke the jobs stack's function asynchronously.
+          ADMIN_RUN_FUNCTION: techpulse-admin-run
+      FunctionUrlConfig:
+        AuthType: NONE
+        InvokeMode: RESPONSE_STREAM
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - ssm:GetParametersByPath
+                - ssm:GetParameters
+                - ssm:GetParameter
+              Resource:
+                - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/techpulse/prod
+                - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/techpulse/prod/*
+            - Effect: Allow
+              Action: lambda:InvokeFunction
+              Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:techpulse-admin-run
+      Tags:
+        project: techpulse
+
+  # Runs at the edge on every request: the viewer's IP (rate limits) and the public host
+  # (Next.js checks Origin against it) travel to the function as headers, overwriting
+  # anything a client sent under those names.
+  ViewerRequestFunction:
+    Type: AWS::CloudFront::Function
+    Condition: UseCdn
+    Properties:
+      Name: techpulse-viewer-request
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Pass the viewer IP and public host to the origin
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          request.headers['x-viewer-ip'] = { value: event.viewer.ip };
+          if (request.headers.host) {
+            request.headers['x-forwarded-host'] = { value: request.headers.host.value };
+          }
+          return request;
+        }
+
+  # Outlet icons: cache per ?d= domain for as long as the origin says (it sends max-age).
+  FaviconCachePolicy:
+    Type: AWS::CloudFront::CachePolicy
+    Condition: UseCdn
+    Properties:
+      CachePolicyConfig:
+        Name: techpulse-favicon
+        Comment: /api/favicon keyed by the d query parameter
+        MinTTL: 0
+        DefaultTTL: 86400
+        MaxTTL: 2592000
+        ParametersInCacheKeyAndForwardedToOrigin:
+          EnableAcceptEncodingGzip: true
+          EnableAcceptEncodingBrotli: true
+          CookiesConfig:
+            CookieBehavior: none
+          HeadersConfig:
+            HeaderBehavior: none
+          QueryStringsConfig:
+            QueryStringBehavior: whitelist
+            QueryStrings: [d]
+
+  Distribution:
+    Type: AWS::CloudFront::Distribution
+    Condition: UseCdn
+    Properties:
+      DistributionConfig:
+        Comment: TechPulse
+        Enabled: true
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        # Includes edge locations in India.
+        PriceClass: PriceClass_200
+        Origins:
+          - Id: web
+            DomainName: !Select [2, !Split ['/', !GetAtt WebFunctionUrl.FunctionUrl]]
+            CustomOriginConfig:
+              OriginProtocolPolicy: https-only
+              OriginSSLProtocols: [TLSv1.2]
+              OriginReadTimeout: 60
+              OriginKeepaliveTimeout: 5
+            OriginCustomHeaders:
+              - HeaderName: x-origin-verify
+                HeaderValue: !Sub '{{resolve:ssm:${OriginVerifyParameter}}}'
+        DefaultCacheBehavior:
+          TargetOriginId: web
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS, PUT, PATCH, POST, DELETE]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          # Managed policies: CachingDisabled + AllViewerExceptHostHeader (the function
+          # URL only answers to its own host name).
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+          OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt ViewerRequestFunction.FunctionMetadata.FunctionARN
+        CacheBehaviors:
+          # Content-hashed build assets: managed CachingOptimized.
+          - PathPattern: /_next/static/*
+            TargetOriginId: web
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          - PathPattern: /api/favicon*
+            TargetOriginId: web
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: !Ref FaviconCachePolicy
+      Tags:
+        - Key: project
+          Value: techpulse
+
+Outputs:
+  SiteUrl:
+    Description: Public address of the site (pnpm aws:secrets stores it as SITE_URL)
+    Value: !If
+      - UseCdn
+      - !Sub https://${Distribution.DomainName}
+      - !Sub
+        - https://${Host}
+        - Host: !Select [2, !Split ['/', !GetAtt WebFunctionUrl.FunctionUrl]]
+  DistributionId:
+    Condition: UseCdn
+    Value: !Ref Distribution
+  FunctionUrl:
+    Description: The function URL (with CloudFront it answers 403 to direct requests)
+    Value: !GetAtt WebFunctionUrl.FunctionUrl

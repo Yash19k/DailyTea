@@ -169,6 +169,9 @@ describe('getFeed', () => {
     expect(await titles({ q: 'chatgpt memory' })).toEqual(['OpenAI updates ChatGPT memory']);
     expect(await titles({ q: 'shipping' })).toEqual(['Nvidia ships a new GPU']); // stemmed
     expect(await titles({ entity: 'Nvidia' })).toEqual(['Nvidia ships a new GPU']);
+    // Trend names come in lower case or another spelling: the filter ignores case.
+    expect(await titles({ entity: 'openai' })).toEqual(['OpenAI updates ChatGPT memory']);
+    expect(await titles({ entity: 'Open' })).toEqual([]);
     expect(await titles({ q: 'quantum' })).toEqual([]);
   });
 

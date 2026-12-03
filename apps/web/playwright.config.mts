@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { e2eDatabaseUrl } from './e2e/env.mjs';
+import { E2E_ADMIN_TOKEN, E2E_VAPID_PUBLIC_KEY, e2eDatabaseUrl } from './e2e/env.mjs';
 
 /**
  * E2E (SPEC §14): a production build served against a seeded TEST_DATABASE_URL, LLM mocked.
@@ -20,6 +20,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
+    // The production build registers /sw.js; a cached feed would hide what the server sends.
+    serviceWorkers: 'block',
     ...(channel ? { channel } : {}),
   },
   projects: [
@@ -42,6 +44,14 @@ export default defineConfig({
       SITE_URL: `http://localhost:${PORT}`,
       SHARE_LINK_TARGET: 'original',
       LOG_LEVEL: 'warn',
+      // Synthetic admin token (e2e/admin.spec.mts logs in with it).
+      ADMIN_TOKEN: E2E_ADMIN_TOKEN,
+      // The web-push documentation's example public key: the notification sheet shows its
+      // toggles. No private key, so nothing can be sent; set ''s win over .env.local.
+      VAPID_PUBLIC_KEY: E2E_VAPID_PUBLIC_KEY,
+      VAPID_PRIVATE_KEY: '',
+      BOT_TOKEN: '',
+      ADMIN_RUN_FUNCTION: '',
     },
   },
 });

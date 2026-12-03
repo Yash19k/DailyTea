@@ -25,3 +25,5 @@ minimumReleaseAgeExclude:
   - openai@7.68.0
   - tailwind-merge@3.7.3
   - vite@8.4.1
+  - '@aws-sdk/client-sqs@3.1184.0'
+  - '@aws-sdk/client-lambda@3.1184.0'

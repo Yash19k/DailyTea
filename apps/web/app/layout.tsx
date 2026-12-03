@@ -55,6 +55,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           renderedAt={requestTime()}
           shareLinkTarget={getEnv().SHARE_LINK_TARGET}
           siteUrl={siteUrl()}
+          vapidPublicKey={getEnv().VAPID_PUBLIC_KEY ?? null}
         >
           <a
             href="#main"

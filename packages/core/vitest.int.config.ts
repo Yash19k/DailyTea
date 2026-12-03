@@ -51,6 +51,11 @@ export default defineConfig({
       BREAKING_THRESHOLD: '97',
       BLUESKY_HANDLE: '',
       BLUESKY_APP_PASSWORD: '',
+      SITE_URL: 'https://techpulse.test',
+      SHARE_LINK_TARGET: 'original',
+      // Push tests set keys themselves; nothing else may reach a push service.
+      VAPID_PUBLIC_KEY: '',
+      VAPID_PRIVATE_KEY: '',
     },
   },
 });

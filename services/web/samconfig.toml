@@ -1,0 +1,14 @@
+# sam deploy settings for the website stack. `pnpm deploy:web` builds dist/ and adds the
+# artifacts bucket (an output of the techpulse-base stack) with --s3-bucket.
+version = 0.1
+
+[default.global.parameters]
+stack_name = "techpulse-web"
+region = "ap-south-1"
+
+[default.deploy.parameters]
+s3_prefix = "web"
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = false
+fail_on_empty_changeset = false
+tags = "project=\"techpulse\""

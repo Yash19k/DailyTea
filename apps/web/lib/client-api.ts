@@ -14,9 +14,19 @@ export class ApiRequestError extends Error {
 }
 
 /** POSTs JSON; an error response becomes an ApiRequestError carrying the server's message. */
-export async function postJson<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
+export function postJson<T>(url: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  return sendJson<T>('POST', url, body, signal);
+}
+
+/** Sends JSON with any method (PATCH, PUT, DELETE…); errors as for postJson. */
+export async function sendJson<T>(
+  method: string,
+  url: string,
+  body: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   const res = await fetch(url, {
-    method: 'POST',
+    method,
     headers: { 'content-type': 'application/json', ...identityHeaders() },
     body: JSON.stringify(body),
     signal,

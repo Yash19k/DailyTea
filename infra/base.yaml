@@ -1,0 +1,221 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  TechPulse base: deploy-artifacts bucket, alerts topic, monthly AWS Budget and the
+  PostgreSQL 18 database (Amazon RDS, pgvector). Deployed with `pnpm deploy:base`.
+
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+    Description: VPC for the database (the account's default VPC; its subnets are public).
+  AlertEmail:
+    Type: String
+    Default: ''
+    Description: Optional e-mail for alarms and budget alerts (AWS sends a confirmation link).
+  BudgetLimitUsd:
+    Type: Number
+    Default: 5
+    Description: Monthly budget in USD (SPEC section 12). Measured after credits.
+  DbInstanceClass:
+    Type: String
+    Default: db.t4g.micro
+  DbEngineVersion:
+    Type: String
+    Default: '18.7'
+    Description: PostgreSQL 18 minor version; it must ship pgvector >= 0.8.
+  DbAllocatedStorage:
+    Type: Number
+    Default: 20
+    MinValue: 20
+  DbBackupRetentionDays:
+    Type: Number
+    Default: 1
+    MinValue: 1
+    MaxValue: 35
+    Description: >-
+      Automated backup retention. The AWS Free plan rejects 7 days ("exceeds the maximum
+      available to free tier customers"); raise it after upgrading to the paid plan.
+  DbMasterPasswordParameter:
+    Type: String
+    Default: /techpulse/db/MASTER_PASSWORD
+    Description: SSM SecureString holding the master password (pnpm aws:secrets creates it).
+
+Conditions:
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
+
+Resources:
+  ArtifactsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub techpulse-artifacts-${AWS::AccountId}-${AWS::Region}
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-deploy-artifacts
+            Status: Enabled
+            ExpirationInDays: 30
+            AbortIncompleteMultipartUpload:
+              DaysAfterInitiation: 1
+
+  ArtifactsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ArtifactsBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt ArtifactsBucket.Arn
+              - !Sub '${ArtifactsBucket.Arn}/*'
+            Condition:
+              Bool:
+                aws:SecureTransport: 'false'
+
+  AlertsTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: techpulse-alerts
+      DisplayName: TechPulse alerts
+
+  AlertsTopicPolicy:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics:
+        - !Ref AlertsTopic
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowBudgets
+            Effect: Allow
+            Principal:
+              Service: budgets.amazonaws.com
+            Action: sns:Publish
+            Resource: !Ref AlertsTopic
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+          - Sid: AllowCloudWatchAlarms
+            Effect: Allow
+            Principal:
+              Service: cloudwatch.amazonaws.com
+            Action: sns:Publish
+            Resource: !Ref AlertsTopic
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+
+  AlertsEmailSubscription:
+    Type: AWS::SNS::Subscription
+    Condition: HasAlertEmail
+    Properties:
+      TopicArn: !Ref AlertsTopic
+      Protocol: email
+      Endpoint: !Ref AlertEmail
+
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: techpulse-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref BudgetLimitUsd
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: SNS
+              Address: !Ref AlertsTopic
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: SNS
+              Address: !Ref AlertsTopic
+
+  # Lambdas run outside a VPC (they need the internet: feeds, Gemini), so they reach the
+  # database over its public endpoint. TLS is forced (rds.force_ssl=1, the PG 15+ default)
+  # and the 40-character password lives only in SSM.
+  DbSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupName: techpulse-db
+      GroupDescription: TechPulse Postgres (public endpoint, TLS only)
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 5432
+          ToPort: 5432
+          CidrIp: 0.0.0.0/0
+          Description: Lambda (no fixed IPs) and admin clients
+
+  Database:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBInstanceIdentifier: techpulse-db
+      DBInstanceClass: !Ref DbInstanceClass
+      Engine: postgres
+      EngineVersion: !Ref DbEngineVersion
+      AllowMajorVersionUpgrade: false
+      AutoMinorVersionUpgrade: true
+      DBName: techpulse
+      Port: '5432'
+      MasterUsername: techpulse
+      MasterUserPassword: !Sub '{{resolve:ssm-secure:${DbMasterPasswordParameter}}}'
+      AllocatedStorage: !Ref DbAllocatedStorage
+      StorageType: gp3
+      StorageEncrypted: true
+      MultiAZ: false
+      PubliclyAccessible: true
+      VPCSecurityGroups:
+        - !GetAtt DbSecurityGroup.GroupId
+      CACertificateIdentifier: rds-ca-rsa2048-g1
+      BackupRetentionPeriod: !Ref DbBackupRetentionDays
+      # 02:00-02:30 IST backups, Monday 02:30-03:00 IST maintenance (quiet hours).
+      PreferredBackupWindow: '20:30-21:00'
+      PreferredMaintenanceWindow: 'sun:21:00-sun:21:30'
+      CopyTagsToSnapshot: true
+      DeletionProtection: true
+      EnablePerformanceInsights: false
+      MonitoringInterval: 0
+
+Outputs:
+  ArtifactsBucketName:
+    Value: !Ref ArtifactsBucket
+    Export:
+      Name: techpulse-ArtifactsBucket
+  AlertsTopicArn:
+    Value: !Ref AlertsTopic
+    Export:
+      Name: techpulse-AlertsTopicArn
+  DbEndpoint:
+    Value: !GetAtt Database.Endpoint.Address
+  DbPort:
+    Value: !GetAtt Database.Endpoint.Port
+  DbName:
+    Value: techpulse
+  DbUser:
+    Value: techpulse

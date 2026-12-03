@@ -1,0 +1,19 @@
+{
+  "name": "@techpulse/web-lambda",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Packages the Next.js site (standalone output) for AWS Lambda + Lambda Web Adapter behind CloudFront",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@techpulse/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "~6.0.3"
+  }
+}

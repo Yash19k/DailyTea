@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { getDb } from '../db/client';
+import { reactorsOf } from '../group/reactions';
 import { lastSharesOf } from '../group/shares';
 import { resolveMergedClusterId } from '../pipeline/merge';
 import {
@@ -192,10 +193,11 @@ export async function getStory(id: string, now: Date = new Date()): Promise<Stor
   const d = detail.rows[0];
   if (!d) return { kind: 'missing' };
   const entities = d.entities ?? [];
-  const [related, summaries, shared] = await Promise.all([
+  const [related, summaries, shared, reactors] = await Promise.all([
     relatedStories(id, { hasCentroid: d.has_centroid, entities, now }),
     cachedSummaries(id, d.content_version),
     lastSharesOf([id]),
+    reactorsOf(id),
   ]);
 
   const history: EngagementPoint[] = Array.isArray(d.hot_components?.history)
@@ -225,6 +227,7 @@ export async function getStory(id: string, now: Date = new Date()): Promise<Stor
       related,
       summaries,
       lastShared: shared.get(id) ?? null,
+      reactors,
     },
   };
 }

@@ -4,7 +4,7 @@
  * server → client component props.
  */
 import { categoryFromSlug, type Category } from './categories';
-import type { EngagementPoint } from './domain';
+import type { EngagementPoint, ReactionCounts, Reactor } from './domain';
 import type { AiSummary } from './summary';
 
 export const FEED_WINDOWS = ['6h', '24h', '7d'] as const;
@@ -64,6 +64,8 @@ export interface StoryCardData {
   excerpt: string | null;
   /** What the share button adds to the headline and link (SPEC §9), when it exists yet. */
   share: StoryShare;
+  /** Group reactions (SPEC §11.2). */
+  reactions: ReactionCounts;
 }
 
 export interface StoryShare {
@@ -118,6 +120,8 @@ export interface StoryDetail extends StoryCardData {
   /** Summaries cached for the current content version, so the page can show them at once. */
   summaries: AiSummary[];
   lastShared: LastShared | null;
+  /** Who reacted, latest first. */
+  reactors: Reactor[];
 }
 
 export interface TopPick {

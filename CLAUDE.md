@@ -6,29 +6,36 @@ assumptions: [PLAN.md](PLAN.md).
 
 ## Stack (versions checked 2026-12-03)
 
-- **pnpm 12** workspaces, `nodeLinker: hoisted` (Amplify can't follow pnpm symlinks). Node ≥24 locally.
+- **pnpm 12** workspaces, `nodeLinker: hoisted` (flat `node_modules`: the Lambda builds copy real package folders). Node ≥24 locally.
 - **TypeScript 6.0.x** strict (`verbatimModuleSyntax`, `noUncheckedIndexedAccess`). NOT TS 7.
-- **Next.js 15.5.x** App Router (classic Amplify Hosting supports SSR only up to Next 15), Tailwind v4 (hand-rolled components, no shadcn/ui), TanStack Query.
+- **Next.js 15.5.x** App Router (`output: 'standalone'` for Lambda), Tailwind v4 (hand-rolled components, no shadcn/ui), TanStack Query.
 - **Postgres 18 + pgvector 0.8.7** (local Docker `pgvector/pgvector:pg18` on port **5433**), **Drizzle ORM 0.45** + drizzle-kit 0.31.
 - **LLM**: `LLMProvider` interface; Gemini default (`@google/genai` 3.x), Bedrock (Converse), OpenAI. Zod 4 for every schema.
-- **Jobs**: AWS Lambda `nodejs26.x` (needs SAM CLI ≥1.173), EventBridge Scheduler `ScheduleV2` (Asia/Kolkata), SQS. Region ap-south-1.
+- **AWS (ap-south-1)**: jobs on Lambda `nodejs26.x` arm64 (SAM CLI ≥1.173), EventBridge Scheduler `ScheduleV2` (Asia/Kolkata), SQS; web on Lambda + Lambda Web Adapter (layer v29) behind CloudFront; DB on RDS PostgreSQL 18.7 (pgvector 0.8.6); config in SSM `/techpulse/prod/*`.
 - **Tests**: Vitest 5 (unit), Playwright (e2e). **Lint**: ESLint 9 flat config + typescript-eslint + eslint-config-next 16.
 
 ## Layout
 
 ```
 apps/web/            Next.js site + API route handlers (thin: validate → call core → respond)
-  lib/               request.ts (readJson, requester, forStory), device.ts (device id, nickname), client-api.ts
+  lib/               request.ts (readJson, requester, clientIp, forStory), device.ts (device id, nickname), client-api.ts,
+                     auth.ts (ADMIN_TOKEN / BOT_TOKEN, admin session cookie), push-client.ts, admin-jobs.ts
+  public/sw.js       hand-written service worker: push + offline feed (registered in production builds only)
+  middleware.ts      403 unless CloudFront's x-origin-verify secret matches (only when ORIGIN_VERIFY_SECRET is set)
   e2e/               Playwright specs + seed (.mts), run against TEST_DATABASE_URL
 packages/core/       ALL domain logic, framework-free, consumed as TS source (no build step)
   env.ts             zod-validated env (getEnv / requireEnv); empty "KEY=" means unset
   shared/            client-safe constants/types/time/format (no Node imports!)
-  db/                schema.ts, client.ts (pg | neon), migrator.ts, migrations/
+  db/                schema.ts, client.ts (pg | neon; RDS TLS via rds-ca.ts), migrator.ts, migrations/
+  aws/               loadSsmEnv (SSM → process.env at cold start); import only where needed (not in barrels)
   sources/ pipeline/ ranking/ llm/ whatsapp/ util/   (SPEC §2 layout)
-  feed/ summaries/ group/ digest/ quiz/ push/ admin/ jobs/   feature services shared by web + Lambdas
+  feed/ summaries/ group/ digest/ quiz/ chat/ trends/ push/ jobs/   feature services shared by web + Lambdas
+  admin/             /admin services (sources health, weight preview, LLM usage, job log, run-now, bot status)
   settings/          admin-editable settings (llm_caps, topic_boosts): stored overrides merged over defaults
   test/              DB test helpers (resetDb, row fixtures) for *.int.test.ts
-services/jobs/       SAM app: thin Lambda handlers + template.yaml
+services/jobs/       SAM app: thin Lambda handlers (src/index.ts) + template.yaml + build.mjs (esbuild, jsdom copied)
+services/web/        packages apps/web for Lambda (build.mjs → dist/: standalone + start.mjs + run.sh) + CloudFront template
+infra/base.yaml      RDS, artifacts bucket, techpulse-alerts SNS topic, $5 budget (plain CloudFormation)
 services/wa-bot/     OPTIONAL Baileys bot (off by default, phase 9 only)
 scripts/             CLI scripts (tsx); import "./_env" first
 ```
@@ -57,7 +64,11 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 | Pick the Top 5 + pre-generate summaries | `pnpm job share-picker` (one batched LLM call; summaries cached)                               |
 | Re-rank + print top 10 (no fetch)       | `pnpm report:hot` (`--engagement` refreshes counts first; `--merge-all` merge-checks all 72 h) |
 | Generate tokens / VAPID keys            | `pnpm gen:tokens` / `pnpm gen:vapid --write` (into `.env.local`)                               |
-| Deploy jobs (SAM) / web (Amplify)       | `pnpm deploy:jobs` / `pnpm deploy:web`                                                         |
+| Deploy to AWS (order: base, web, jobs)  | `pnpm deploy:base` / `pnpm deploy:web` / `pnpm deploy:jobs` (local AWS CLI login)              |
+| Production config → SSM                 | `pnpm aws:secrets` (prints names only; generated tokens are kept once created)                 |
+| Run against production                  | `pnpm prod migrate` / `prod seed` / `prod job <name>` / `prod status [hours]`                  |
+| Job health (local DB)                   | `pnpm jobs:status [hours]` (runs, failures, last error per job)                                |
+| Tail a Lambda's logs                    | `pnpm logs:<fn>` (web, ingest-dispatch, ingest-worker, process-worker, rank, …)                |
 
 ## Conventions
 
@@ -88,19 +99,30 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 - **Empty env values**: `.env` lines like `KEY=` produce `''`; use `||` not `??` when reading `process.env` directly (env.ts already strips empties).
 - **Local Postgres port is 5433** (5432 is commonly taken). Postgres 18 images mount the volume at `/var/lib/postgresql`.
 - **Migrations need a direct connection** (`DATABASE_URL_UNPOOLED`); pooled PgBouncer URLs (Neon `-pooler`, Supabase 6543) break DDL sessions.
-- **Amplify (classic) supports Next ≤15 only**, no response streaming (chat falls back to buffered). Env vars set in the Amplify console are NOT visible to server code at runtime: amplify.yml writes them into `apps/web/.env.production`.
-- **Neon has no Mumbai region** (closest: Singapore) and the free plan caps compute at 100 CU-hours/month with 5-min scale-to-zero — schedules are aligned so the DB can sleep between job bursts.
+- **AWS Free plan account**: RDS rejects backup retention > 1 day ("exceeds the maximum available to free tier customers"); a failed `CREATE` leaves the stack in `ROLLBACK_COMPLETE`, which must be deleted before deploying again. RDS (~$21/month) is paid from the plan's credits.
+- **RDS TLS**: node-postgres lets `sslmode` in the URL override the `ssl` option, so `connectionOptions()` strips it for `*.rds.amazonaws.com` and verifies against the bundled ap-south-1 roots (`db/rds-ca.ts`); never add `sslmode` to the RDS URL.
+- **Function URL behind CloudFront**: never forward the viewer's `Host` (the URL answers only to its own host): use AllViewerExceptHostHeader. Lambda OAC is unusable here (POST bodies need an `x-amz-content-sha256` header browsers don't send), hence the origin secret + `middleware.ts`.
+- **Lambda Web Adapter**: `run.sh` is the handler and must have LF endings (build.mjs writes it; SAM zips it 0755 on Windows); readiness is a TCP check so a DB outage doesn't fail cold starts. Next standalone listens on `PORT=8080`, `HOSTNAME=127.0.0.1`.
+- **SAM CLI isn't on the Git Bash PATH** here: the deploy script falls back to `C:\Program Files\Amazon\AWSSAMCLI\bin\sam.cmd`.
+- **`pnpm prod …` never reads `.env.local`** (`TECHPULSE_PROD=1` makes `_env.ts` skip it), so a local `DATABASE_URL_UNPOOLED` can't redirect a production migration.
 - **Gemini**: `gemini-2.5-flash`/`-pro` were shut down 2026-12-01; 3.6+/3.5-Lite reject `temperature`/`top_p`/`top_k` on newer models — don't send them. `gemini-embedding-2` has no `taskType` (prefix the text instead) and returns ONE aggregated vector if you pass several strings as `contents` — wrap each text in its own Content object. Free-tier limits are only visible in the AI Studio dashboard.
 - **OpenAI**: `gpt-5-nano`/`gpt-5-mini` shut down 2026-12-11; defaults are `gpt-6-luna` / `gpt-6.1-terra`.
 - **Bedrock from ap-south-1**: Nova models need an inference profile (`apac.amazon.nova-lite-v1:0`); no Bedrock embedding model offers 768 dims, so Bedrock-only setups cluster lexically unless `EMBEDDING_PROVIDER=gemini|openai`.
 - **Lambda Node 24+ removed callback handlers** — handlers must be `async`.
+- **Lambda starts Node with `--no-experimental-require-module`**: jsdom 31 → `html-encoding-sniffer` `require()`s the ESM-only `@exodus/bytes` (`ERR_REQUIRE_ESM`). The jobs template sets `NODE_OPTIONS: --experimental-require-module` (AWS's documented override); keep it while jsdom is bundled.
+- **CloudFront is blocked on this account** until AWS Support verifies it: the site is the function URL (`CLIENT_IP_SOURCE=function-url`). After verification: `ENABLE_CDN=true pnpm deploy:web`.
+- **A function URL passes the client's `X-Forwarded-For` through untouched** (forgeable, verified on production): the real address is `requestContext.http.sourceIp`, which Lambda Web Adapter forwards as the JSON header `x-amzn-request-context` (it overwrites a client-sent copy). `clientIp()` reads only that in `function-url` mode.
+- **No dynamic `import()` of a core module inside `packages/core`**: with core's `"sideEffects": false`, esbuild wraps a module that is both statically and dynamically imported in a lazy `__esm` initializer that the entry never runs (`JOBS` was `undefined`, so every scheduled Lambda crashed). Pass the dependency in from the app instead (`triggerAdminAction`'s `runLocal`). `services/jobs/build.mjs` smoke-tests the bundle (imports it and runs `scheduled` with an unknown job name) and fails the build otherwise.
+- **Gemini structured output rejects nested array length limits** (400 "too many states for serving", e.g. `questions.max(12)` of `options.length(4)`): `llm/json.ts` drops `minItems`/`maxItems` from an array whose items carry their own; zod still checks every limit (`json.test.ts` covers every reply schema).
+- **Git Bash rewrites `/techpulse/...` arguments into Windows paths**: prefix AWS CLI calls that take SSM names with `MSYS_NO_PATHCONV=1`.
+- **Admin run-now on AWS** invokes `techpulse-admin-run` asynchronously (`ADMIN_RUN_FUNCTION`, set by the web template); a new admin job must be added to `ADMIN_ACTIONS` in `core/admin/jobs.ts`, which is also the function's allowlist. Background work after a response is lost in a Lambda, so `triggerAdminAction` refuses to run locally there.
 - **robots.txt is checked for crawled pages only** (scrape_list, GitHub Trending, article extraction); feeds/JSON APIs are feed-reader traffic (PLAN assumption 20).
 - **cheerio `.text()` glues sibling text** ("Oct 26, 2026Anthropic…"), which breaks `\b` in regexes — use `spacedText()` from `sources/fetchers/scrape-list.ts`.
 - **Vite config files**: import with explicit extensions or not at all (`configLoader: 'native'` warns on extensionless TS imports; `allowImportingTsExtensions` is off).
 - **`tsx -e` / scratch `.ts` files outside a `"type": "module"` package run as CJS** — top-level `await` fails with a TransformError; use `.mts`.
 - **`db.execute<T>` needs `T` to be a `type` alias**: an `interface` fails the `Record<string, unknown>` constraint (TS2344).
 - **Drizzle column refs in raw subqueries**: in a single-table `db.select()`, `${table.col}` inside a `sql` subquery renders unqualified (`"id"`) and binds to the subquery's own table. Use `db.execute(sql…)` with explicit aliases for correlated subqueries.
-- **pgvector ≥ 0.8** is required: clustering runs `set local hnsw.iterative_scan = relaxed_order` so filtered HNSW queries still return k rows. Keep Neon's pgvector at ≥ 0.8.
+- **pgvector ≥ 0.8** is required: clustering runs `set local hnsw.iterative_scan = relaxed_order` so filtered HNSW queries still return k rows. RDS PostgreSQL 18.7 ships 0.8.6 (check after engine upgrades with `pnpm prod status`).
 - **Gemini free tier, embeddings: 100 texts/min per model**, and each text in a batch counts as one request (quota id `EmbedContentRequestsPerMinutePerUserPerProjectPerModel-FreeTier`; the 429 body carries `RetryInfo.retryDelay`). `llm/client.ts` paces batches to `EMBED_TEXTS_PER_MINUTE` and waits out short retry delays; a cold ingest of ~700 articles takes ~7 min to embed.
 - **Drizzle `sql` + JS arrays**: an array interpolated into a `sql` template becomes a parameter list (`$1, $2`), not a Postgres array. Pass `JSON.stringify(arr)` and read it with `jsonb_array_elements_text(${json}::jsonb)`.
 - **`@google/genai` retries only if `retryOptions` is passed** — we don't; `llm/client.ts` owns retries, cooldowns and usage accounting.
@@ -109,14 +131,20 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 - **`loading.tsx` makes every page below it stream**, and a streamed page keeps status 200: `notFound()` answered 200 and `permanentRedirect()` could not send a 308. It lives only in `app/(home)/`; story and about pages render whole.
 - **Playwright files are `.mts`**: `apps/web` is not `"type": "module"`, so Playwright would load a `.ts` config or spec as CJS, and core's `import.meta` (`db/migrator.ts`) fails to compile there. Import e2e siblings as `./x.mjs`. Global setup must restore any env it changes: workers inherit `process.env` and re-run the config's DB guard.
 - **Playwright drives the installed Chrome** (`channel: 'chrome'`, no browser download); `PW_CHANNEL=` switches to Playwright's bundled Chromium.
+- **Push needs a persistent browser profile**: `browser.newContext()` is off-the-record, where Chrome refuses push subscriptions ("Registration failed - permission denied"). Use `chromium.launchPersistentContext(dir, { channel: 'chrome', permissions: ['notifications'] })`; headless works.
 - **`next build` skips ESLint** (`eslint.ignoreDuringBuilds`): the Next plugin can't find the root flat config, and root `pnpm lint` covers `apps/web`.
 - **Windows: stopping a background `pnpm start` leaves its `node` child listening.** Kill the PID from `netstat -ano | grep ":3000 "`. Stop any `next start` before `pnpm test:e2e`, which rebuilds `.next`.
 
 - **Gemini smart model on the free tier**: `gemini-3.8-flash` answered 503 "high demand" for hours on 2026-12-03 and has a small free daily request quota (~20; failed calls count). Summaries then come from `LLM_MODEL_FAST`; a model that keeps answering 5xx pauses 2 → 30 min (`llm/client.ts`).
 - **OpenAI SDK errors don't set `name`**: classify by class or `status`. Connection, timeout and abort errors are `APIError`s whose `status` is `undefined` (`toOpenAIError` in `llm/openai.ts`).
 - **Horizontal scrollers need `relative`**: an `overflow-x-auto` box doesn't clip absolutely positioned children (Tailwind's `sr-only`) unless it is positioned. Escaped text widened the page to ~1,200 px, and Chrome on Android then grew the layout viewport on scroll (`e2e/feed.spec.mts` guards it).
+- **Next.js route and page files may only export Next's own names** (`GET`, `default`, `metadata`, `size`…): a helper exported from `route.tsx` fails the build ("not a valid Route export field"). Put helpers in `lib/`.
+- **`next/og` (Satori)**: every `div` with more than one child needs `display: flex`, and emoji would make it fetch a font at render time: keep OG images and icons emoji-free.
+- **Service worker**: `public/sw.js` registers only in production builds; bump its `VERSION` to drop old caches. Playwright runs with `serviceWorkers: 'block'`, so cached responses never hide what the server sends.
+- **`react-hooks/set-state-in-effect`** (eslint-config-next 16) rejects `setState` in an effect body: read browser storage with `useSyncExternalStore` (see `lib/reaction-memory.ts`).
+- **Playwright**: `fill()` refuses `input[type=range]` (focus it and press `End`/arrow keys), and Next's route announcer is a `role="alert"` too, so scope `getByRole('alert')` to the form.
 - **E2E waits for hydration**: `gotoReady()` (`e2e/helpers.mts`) waits for `html[data-hydrated="true"]` (set in `providers.tsx`); before that, key and share handlers aren't attached. On Windows, `navigator.clipboard.readText()` returns CRLF line endings.
-- **Editing tools**: the Write tool turns `\uXXXX` in file content into the literal character (write `\u{…}` or `String.fromCodePoint` in source), and Python heredocs mangle `'\n'`: use the Edit tool for escapes.
+- **Editing tools**: the Write tool turns `\uXXXX` in file content into the literal character (write `\u{…}` or `String.fromCodePoint` in source), and Python heredocs mangle `'\n'`: use the Edit tool for escapes. Python on this machine prints in cp1252 (set `PYTHONIOENCODING=utf-8`) and `write_text` writes CRLF (use `write_bytes(s.encode('utf-8'))`); very long heredocs can break the Bash tool, so put big edit scripts in a file.
 
 ## Source notes (verified live — see `pnpm sources:check`)
 

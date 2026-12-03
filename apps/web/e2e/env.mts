@@ -22,3 +22,13 @@ export function e2eDatabaseUrl(): string {
   }
   return url;
 }
+
+/** The e2e server's ADMIN_TOKEN (synthetic; only ever used against the local test build). */
+export const E2E_ADMIN_TOKEN = 'e2e-admin-token-synthetic-0123456789abcdef';
+
+/**
+ * A VAPID public key, so the notification sheet shows its toggles: the example key from
+ * Google's web-push documentation. Without a private key the server never sends anything.
+ */
+export const E2E_VAPID_PUBLIC_KEY =
+  'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U';

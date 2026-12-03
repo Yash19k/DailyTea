@@ -21,6 +21,7 @@
   --accent-soft: rgb(255 122 26 / 0.12);
   --ok: #4ade80;
   --bad: #f87171;
+  --warn: #fbbf24;
   --ring: #ff8a33;
 }
 
@@ -39,6 +40,7 @@
   --accent-soft: rgb(194 65 12 / 0.08);
   --ok: #15803d;
   --bad: #b91c1c;
+  --warn: #b45309;
   --ring: #c2410c;
 }
 
@@ -58,6 +60,7 @@
   --color-accent-soft: var(--accent-soft);
   --color-ok: var(--ok);
   --color-bad: var(--bad);
+  --color-warn: var(--warn);
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, 'SFMono-Regular', Menlo, monospace;
 }

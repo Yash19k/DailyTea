@@ -394,8 +394,21 @@ export async function runIngestSource(
 
 // ── scheduling ────────────────────────────────────────────────────────────────
 
-/** Enabled sources whose interval has elapsed (≥60 min between 00:00–07:00 IST). 2-min slack. */
-export async function selectDueSources(now: Date = new Date()): Promise<Source[]> {
+/**
+ * Enabled sources whose interval has elapsed (≥60 min between 00:00–07:00 IST). 2-min slack.
+ * `force` (admin "Run ingest now"): every enabled source.
+ */
+export async function selectDueSources(
+  now: Date = new Date(),
+  opts: { force?: boolean } = {},
+): Promise<Source[]> {
+  if (opts.force) {
+    return getDb()
+      .select()
+      .from(sources)
+      .where(eq(sources.enabled, true))
+      .orderBy(sources.lastFetchedAt);
+  }
   const nightFloor = isNightCadence(now) ? NIGHT_MIN_INTERVAL_MINUTES : 0;
   return getDb()
     .select()

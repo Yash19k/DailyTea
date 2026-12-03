@@ -1,15 +1,26 @@
 import { getStory, isStoryId, type StoryLookup } from '@techpulse/core/feed';
-import { CATEGORY_SHORT, type StoryDetail, type StorySource } from '@techpulse/core/shared';
+import { reactionState } from '@techpulse/core/group';
+import {
+  CATEGORY_SHORT,
+  DEVICE_COOKIE,
+  isDeviceId,
+  REACTION_META,
+  type StoryDetail,
+  type StorySource,
+} from '@techpulse/core/shared';
 import { ArrowLeft, Copy, MessageCircle } from 'lucide-react';
 import type { Metadata } from 'next';
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
 import { cache } from 'react';
 import { CopyLinkButton } from '@/components/copy-link-button';
 import { ExternalLink } from '@/components/external-link';
 import { HotMeter } from '@/components/hot-meter';
+import { ReactionBar } from '@/components/reactions';
 import { ShareButton, SharedNote } from '@/components/share-buttons';
 import { StoryCard } from '@/components/story-card';
+import { StoryChat } from '@/components/story-chat';
 import { SummaryPanel } from '@/components/summary-panel';
 import { TimeAgo } from '@/components/time-ago';
 import { WhyHotChips } from '@/components/why-hot';
@@ -54,6 +65,9 @@ export default async function StoryPage({ params }: Params) {
   if (found.kind === 'missing') notFound();
   const s = found.story;
   const outletName = s.outlet || s.outletDomain;
+  // This device's own reactions (its id cookie is set by the first API call it made).
+  const device = (await cookies()).get(DEVICE_COOKIE)?.value;
+  const reactions = await reactionState(s.id, isDeviceId(device) ? device : null);
 
   return (
     <article aria-labelledby="story-title" className="mx-auto mt-5 max-w-3xl">
@@ -143,11 +157,43 @@ export default async function StoryPage({ params }: Params) {
       </div>
       <SharedNote id={s.id} server={s.lastShared} className="mt-2 text-xs" />
 
+      <section aria-labelledby="reactions-title" className="mt-7">
+        <h2 id="reactions-title" className="text-sm font-semibold tracking-wide uppercase">
+          Group reactions
+        </h2>
+        <ReactionBar
+          storyId={s.id}
+          counts={reactions.counts}
+          mine={reactions.mine}
+          className="mt-3"
+        />
+        {s.reactors.length > 0 && (
+          <ul data-reactors className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+            {s.reactors.map((r, i) => (
+              <li key={`${r.at}-${i}`}>
+                <span className="text-fg">{r.nickname ?? 'Someone'}</span>{' '}
+                <span aria-label={r.emojis.map((e) => REACTION_META[e].label).join(', ')}>
+                  {r.emojis.map((e) => REACTION_META[e].glyph).join('')}
+                </span>{' '}
+                · <TimeAgo iso={r.at} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       <section aria-labelledby="summary-title" className="mt-8">
         <h2 id="summary-title" className="text-sm font-semibold tracking-wide uppercase">
           AI summary
         </h2>
         <SummaryPanel storyId={s.id} url={s.url} initial={s.summaries} className="mt-3" />
+      </section>
+
+      <section aria-labelledby="ask-title" className="mt-8">
+        <h2 id="ask-title" className="text-sm font-semibold tracking-wide uppercase">
+          Ask about this story
+        </h2>
+        <StoryChat storyId={s.id} className="mt-3" />
       </section>
 
       <section aria-labelledby="coverage-title" className="mt-9">

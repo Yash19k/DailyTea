@@ -36,7 +36,22 @@ function sanitize(node: unknown): unknown {
       );
     } else if (KEEP.has(key)) out[key] = sanitize(value);
   }
+  // Gemini refuses nested array length limits ("The specified schema produces a constraint
+  // that has too many states for serving": the quiz's ≤ 20 questions × exactly 4 options).
+  // Keep the innermost limits, which shape each item; zod still checks the outer ones.
+  if (out.type === 'array' && hasLengthLimits(out.items)) {
+    delete out.minItems;
+    delete out.maxItems;
+  }
   return out;
+}
+
+function hasLengthLimits(node: unknown): boolean {
+  if (Array.isArray(node)) return node.some(hasLengthLimits);
+  if (!node || typeof node !== 'object') return false;
+  const n = node as Record<string, unknown>;
+  if (n.minItems !== undefined || n.maxItems !== undefined) return true;
+  return Object.values(n).some(hasLengthLimits);
 }
 
 /** JSON Schema for a zod schema, restricted to widely supported keywords. */

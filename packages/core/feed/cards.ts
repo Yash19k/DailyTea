@@ -6,6 +6,7 @@ import {
   EXCERPT_MAX_WORDS,
   isCategory,
   plainText,
+  reactionCounts,
   truncateWords,
   type OutletRef,
   type StoryCardData,
@@ -54,6 +55,7 @@ export type CardRow = {
   /** Cached `{ basis, data }` of the current content version, if any. */
   tldr: { data?: { bullets?: unknown } } | null;
   whatsapp: { data?: { lines?: unknown } } | null;
+  reactions: Record<string, number> | null;
 };
 
 export async function selectCards(opts: {
@@ -79,7 +81,10 @@ export async function selectCards(opts: {
            (select s.content from summaries s where s.cluster_id = p.id and s.mode = 'tldr'
               and s.content_version = p.content_version) as tldr,
            (select s.content from summaries s where s.cluster_id = p.id and s.mode = 'whatsapp'
-              and s.content_version = p.content_version) as whatsapp
+              and s.content_version = p.content_version) as whatsapp,
+           (select jsonb_object_agg(x.emoji, x.n) from (
+              select r.emoji, count(*)::int as n from reactions r
+              where r.cluster_id = p.id group by r.emoji) x) as reactions
     from picked p
     left join lateral (
       select a.url, coalesce(a.outlet, s.name) as outlet, ${ARTICLE_DOMAIN} as domain, a.excerpt
@@ -149,8 +154,10 @@ export function toCard(r: CardRow): StoryCardData {
     outletDomain: r.outlet_domain ?? '',
     excerpt: cardExcerpt(r.excerpt, r.title),
     share: shareOf(r),
+    reactions: reactionCounts(r.reactions),
   };
 }
+
 
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '') : [];

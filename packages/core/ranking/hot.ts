@@ -1,3 +1,4 @@
+import type { RankingWeights } from '../shared/admin';
 import { DEFAULT_TOPIC_BOOSTS, type Category } from '../shared/categories';
 import type { Engagement, EngagementTotals, HotComponents } from '../shared/domain';
 
@@ -20,13 +21,7 @@ import type { Engagement, EngagementTotals, HotComponents } from '../shared/doma
  * outlets"; 0.8 keeps a big story in the top 10 for most of a day.
  */
 
-export interface RankingWeights {
-  coverage: number;
-  engagement: number;
-  authority: number;
-  momentum: number;
-  gravity: number;
-}
+export type { RankingWeights };
 
 /** Tuned defaults (SPEC defaults: 1.0 / 0.8 / 0.4 / 0.5 / 1.4); editable in admin. */
 export const DEFAULT_RANKING_WEIGHTS: Readonly<RankingWeights> = {

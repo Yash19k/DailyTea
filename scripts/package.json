@@ -13,9 +13,14 @@
     "gen:vapid": "tsx gen-vapid.ts",
     "gen:tokens": "tsx gen-tokens.ts",
     "db:reset": "tsx db-reset.ts",
-    "job": "tsx run-job.ts"
+    "job": "tsx run-job.ts",
+    "aws:deploy": "tsx aws-deploy.ts",
+    "aws:secrets": "tsx aws-secrets.ts",
+    "prod": "tsx prod.ts",
+    "jobs:status": "tsx job-status.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-ssm": "3.1184.0",
     "@techpulse/core": "workspace:*",
     "pino-pretty": "^13.2.0",
     "pg": "^8.23.1"

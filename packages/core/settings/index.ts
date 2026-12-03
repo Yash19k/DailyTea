@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getDb } from '../db/client';
 import { settings } from '../db/schema';
 import { DEFAULT_RANKING_WEIGHTS } from '../ranking/hot';
+import { RANKING_WEIGHT_FIELDS, type RankingWeights } from '../shared/admin';
 import { CATEGORIES, DEFAULT_TOPIC_BOOSTS, type Category } from '../shared/categories';
 import { getLogger } from '../util/logger';
 
@@ -13,7 +14,6 @@ import { getLogger } from '../util/logger';
  */
 
 const capInt = z.number().int().min(0).max(100_000);
-const weight = z.number().min(0).max(5);
 
 export const LLM_FEATURES = [
   'embed',
@@ -47,14 +47,15 @@ const SCHEMAS = {
       z.ZodNumber
     >,
   ),
-  ranking_weights: z.object({
-    coverage: weight,
-    engagement: weight,
-    authority: weight,
-    momentum: weight,
-    gravity: z.number().min(0.5).max(3),
-  }),
+  ranking_weights: z.object(
+    Object.fromEntries(
+      RANKING_WEIGHT_FIELDS.map((f) => [f.key, z.number().min(f.min).max(f.max)]),
+    ) as Record<keyof RankingWeights, z.ZodNumber>,
+  ),
 };
+
+/** Validates a full ranking-weights object (admin sliders). */
+export const rankingWeightsSchema = SCHEMAS.ranking_weights;
 
 export type SettingKey = keyof typeof SCHEMAS;
 export type SettingValue<K extends SettingKey> = z.infer<(typeof SCHEMAS)[K]>;

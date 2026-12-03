@@ -82,6 +82,18 @@ export const envSchema = z.object({
   CLUSTER_HIGH: z.coerce.number().min(0).max(1).default(0.92),
   CLUSTER_LOW: z.coerce.number().min(0).max(1).default(0.86),
   ADMIN_TOKEN: z.string().min(32, 'ADMIN_TOKEN must be ≥32 chars').optional(),
+  /**
+   * Shared secret CloudFront sends as `x-origin-verify` (services/web/template.yaml). When
+   * set, the site answers 403 to requests that bypass CloudFront.
+   */
+  ORIGIN_VERIFY_SECRET: z.string().min(32, 'ORIGIN_VERIFY_SECRET must be ≥32 chars').optional(),
+  /**
+   * Where the caller's IP comes from (rate limits): the first X-Forwarded-For entry (local),
+   * the Lambda request context's sourceIp (function URL), or CloudFront's x-viewer-ip.
+   */
+  CLIENT_IP_SOURCE: z
+    .enum(['first-forwarded', 'function-url', 'cloudfront'])
+    .default('first-forwarded'),
   BOT_TOKEN: z.string().min(32, 'BOT_TOKEN must be ≥32 chars').optional(),
 
   // Push
@@ -94,11 +106,15 @@ export const envSchema = z.object({
   SSM_PREFIX: z.string().optional(),
   INGEST_QUEUE_URL: z.string().optional(),
   PROCESS_QUEUE_URL: z.string().optional(),
+  /**
+   * The jobs stack's admin-run function. When set, /admin's "run now" buttons invoke it
+   * asynchronously; unset (local), they run the jobs inside the web server.
+   */
+  ADMIN_RUN_FUNCTION: z.string().optional(),
 
   // Optional WhatsApp bot
   ENABLE_WA_BOT: boolish,
   WA_GROUP_JID: z.string().optional(),
-  WA_BOT_HEALTH_URL: z.string().optional(),
 });
 
 export type Env = z.infer<typeof envSchema>;

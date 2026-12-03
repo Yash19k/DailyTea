@@ -342,6 +342,63 @@ export async function generateText(call: LLMCall): Promise<LLMResult<string>> {
   return { data: res.text.trim(), provider: provider.name, model: req.model };
 }
 
+const approxTokens = (text: string) => Math.ceil(text.length / 4);
+
+/**
+ * Streams a text reply (Ask about this story). Caps and cooldowns are checked first. A
+ * stream that fails before its first chunk falls back to one non-streamed call (which
+ * retries); a failure mid-stream ends it with LLMUnavailableError. Usage is recorded when
+ * the stream ends, with token counts estimated from the text.
+ */
+export async function* streamText(call: LLMCall): AsyncGenerator<string> {
+  const provider = requireLLM();
+  if (!provider.stream) {
+    yield (await generateText(call)).data;
+    return;
+  }
+  const now = call.now ?? new Date();
+  const req = buildRequest(provider, call, { maxOutputTokens: 1_024 });
+  assertNotCoolingDown(provider.name, req.model);
+  await assertWithinCaps(call.feature, now);
+
+  let out = '';
+  try {
+    for await (const piece of provider.stream(req)) {
+      out += piece;
+      yield piece;
+    }
+  } catch (err) {
+    const pe =
+      err instanceof ProviderError ? err : new ProviderError(errorSummary(err), 'unknown');
+    await recordUsage({
+      feature: call.feature,
+      provider: provider.name,
+      model: req.model,
+      failures: 1,
+      now,
+    }).catch(() => undefined);
+    getLogger('llm').warn(
+      { feature: call.feature, model: req.model, kind: pe.kind, sent: out.length },
+      'LLM stream failed',
+    );
+    if (out === '' && pe.retryable && !call.signal?.aborted) {
+      yield (await generateText(call)).data;
+      return;
+    }
+    throw toUnavailable(provider.name, req.model, pe);
+  }
+  overloadStreak.delete(modelKey(provider.name, req.model));
+  const input = [req.system ?? '', ...req.messages.map((m) => m.text)].join('\n');
+  await recordUsage({
+    feature: call.feature,
+    provider: provider.name,
+    model: req.model,
+    inputTokens: approxTokens(input),
+    outputTokens: approxTokens(out),
+    now,
+  });
+}
+
 export interface EmbedOutcome {
   /** One entry per input; null where embedding failed or was skipped. */
   vectors: Array<number[] | null>;

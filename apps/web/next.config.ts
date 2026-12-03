@@ -17,8 +17,8 @@ const repoRoot = findRepoRoot(process.cwd());
 
 // Monorepo: local secrets live in <root>/.env.local; Next only reads env files from
 // apps/web. (@next/env caches its first load, so it can't be pointed at the root.)
-// process.loadEnvFile never overrides variables that are already set. On Amplify the
-// build writes runtime variables into apps/web/.env.production instead (amplify.yml).
+// process.loadEnvFile never overrides variables that are already set. In production the
+// server reads its configuration from SSM at startup (services/web/src/start.ts).
 if (repoRoot !== process.cwd()) {
   for (const name of ['.env.local', '.env']) {
     const file = path.join(repoRoot, name);
@@ -27,6 +27,8 @@ if (repoRoot !== process.cwd()) {
 }
 
 const nextConfig: NextConfig = {
+  // services/web/build.mjs sets NEXT_OUTPUT=standalone to package the site for Lambda.
+  output: process.env.NEXT_OUTPUT === 'standalone' ? 'standalone' : undefined,
   reactStrictMode: true,
   poweredByHeader: false,
   // `pnpm lint` checks the whole repo with the flat config at the root; next build's own
@@ -45,6 +47,7 @@ const nextConfig: NextConfig = {
     'openai',
     '@aws-sdk/client-bedrock-runtime',
     '@aws-sdk/client-ssm',
+    '@aws-sdk/client-lambda',
     '@atproto/api',
     'cheerio',
   ],
@@ -61,6 +64,15 @@ const nextConfig: NextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+        ],
+      },
+      {
+        // The service worker must never be served stale (Next.js PWA guide).
+        source: '/sw.js',
+        headers: [
+          { key: 'Content-Type', value: 'application/javascript; charset=utf-8' },
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Content-Security-Policy', value: "default-src 'self'; script-src 'self'" },
         ],
       },
     ];

@@ -136,6 +136,31 @@ export async function processArticles(
   return stats;
 }
 
+/**
+ * Unprocessed articles that should have been processed by now: their ProcessQueue message
+ * failed or was lost. `minAgeMinutes` must exceed the queue's visibility timeout, or a
+ * message still in flight gets processed twice. The ingest dispatcher re-queues these.
+ */
+export async function selectStaleUnprocessed(
+  opts: { now?: Date; minAgeMinutes?: number; limit?: number } = {},
+): Promise<number[]> {
+  const now = opts.now ?? new Date();
+  const cutoff = new Date(now.getTime() - (opts.minAgeMinutes ?? 60) * 60_000);
+  const rows = await getDb()
+    .select({ id: articles.id })
+    .from(articles)
+    .where(
+      and(
+        isNull(articles.processedAt),
+        lt(articles.processAttempts, MAX_PROCESS_ATTEMPTS),
+        lt(articles.fetchedAt, cutoff),
+      ),
+    )
+    .orderBy(asc(articles.fetchedAt))
+    .limit(opts.limit ?? 200);
+  return rows.map((r) => r.id);
+}
+
 /** Processes until nothing is left (local runs / backfills). */
 export async function processAll(opts: { now?: Date; batch?: number } = {}): Promise<ProcessStats> {
   const total: ProcessStats = {

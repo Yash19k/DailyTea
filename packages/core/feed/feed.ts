@@ -107,7 +107,11 @@ export async function getFeed(
     sql`${STORY_AT} >= ${since}`,
     category ? sql`c.category = ${category}` : undefined,
     filters.q ? sql`c.search_tsv @@ websearch_to_tsquery('english', ${filters.q})` : undefined,
-    filters.entity ? sql`c.entities @> array[${filters.entity}]::text[]` : undefined,
+    // Case-insensitive: the trend radar counts "OpenAI" and "openai" as one entity.
+    filters.entity
+      ? sql`exists (select 1 from unnest(c.entities) e
+                    where lower(btrim(e)) = lower(btrim(${filters.entity})))`
+      : undefined,
     opts.cursor ? afterCursor(decodeCursor(opts.cursor, filters.sort)) : undefined,
   )!;
 

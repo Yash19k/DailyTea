@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024"],
+    "types": ["node", "aws-lambda"]
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules", "dist", ".aws-sam"]
+}

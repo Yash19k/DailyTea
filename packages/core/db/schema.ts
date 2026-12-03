@@ -20,6 +20,7 @@ import {
   vector,
 } from 'drizzle-orm/pg-core';
 import type { Category } from '../shared/categories';
+import type { DigestItem, DigestPostedVia } from '../shared/digest';
 import type {
   ContentStatus,
   Engagement,
@@ -316,15 +317,7 @@ export const reactions = pgTable(
 
 // ─── digest, trends, quiz ────────────────────────────────────────────────────
 
-export interface DigestItem {
-  clusterId: string;
-  title: string;
-  hook: string | null;
-  url: string;
-  storyUrl: string;
-  sourceCount: number;
-  category: Category;
-}
+export type { DigestItem } from '../shared/digest';
 
 export const digests = pgTable('digests', {
   id: bigId(),
@@ -337,7 +330,7 @@ export const digests = pgTable('digests', {
   createdAt: tstz('created_at').notNull().defaultNow(),
   updatedAt: tstz('updated_at').notNull().defaultNow(),
   pushSentAt: tstz('push_sent_at'),
-  postedVia: text('posted_via').$type<'manual' | 'bot'>(),
+  postedVia: text('posted_via').$type<DigestPostedVia>(),
   postedAt: tstz('posted_at'),
 });
 

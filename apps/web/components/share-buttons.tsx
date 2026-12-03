@@ -5,6 +5,7 @@ import { Copy, MessageCircle, Sparkles } from 'lucide-react';
 import { useState, type ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 import { ExternalLink } from './external-link';
+import { ReactionBar } from './reactions';
 import { useLastShared, useShareFlow, type ShareChannel, type ShareTarget } from './share-flow';
 import { SummaryPanel } from './summary-panel';
 import { TimeAgo } from './time-ago';
@@ -89,6 +90,7 @@ export function StoryActions({ story }: { story: StoryCardData }) {
             Original
           </ExternalLink>
         )}
+        <ReactionBar storyId={story.id} counts={story.reactions} compact className="ml-auto" />
       </div>
       {open && (
         <SummaryPanel id={panelId} storyId={story.id} url={story.url} autoLoad className="mt-2.5" />

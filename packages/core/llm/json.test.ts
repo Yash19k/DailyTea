@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { extractJson, parseJsonReply, toProviderSchema } from './json';
 import { ClassifyResponseSchema } from './prompts/classify';
+import { quizReplySchema } from './prompts/quiz';
+import { ShareResponseSchema } from './prompts/share';
+import { SUMMARY_SCHEMAS } from './prompts/summary';
 
 describe('extractJson', () => {
   it('parses plain JSON, fenced JSON and JSON wrapped in prose', () => {
@@ -53,5 +56,38 @@ describe('toProviderSchema', () => {
     expect(toProviderSchema(z.object({ kind: z.literal('x') }))).toMatchObject({
       properties: { kind: { enum: ['x'] } },
     });
+  });
+
+  it('never nests array length limits (Gemini: "too many states for serving")', () => {
+    const schema = toProviderSchema(quizReplySchema) as {
+      properties: { questions: { maxItems?: number; items: { properties: { options: unknown } } } };
+    };
+    // The outer ≤ 20 goes (zod still checks it); exactly 4 options stays.
+    expect(schema.properties.questions.maxItems).toBeUndefined();
+    expect(schema.properties.questions.items.properties.options).toMatchObject({
+      minItems: 4,
+      maxItems: 4,
+    });
+    // A lone limited array keeps its limits.
+    expect(toProviderSchema(z.array(z.string()).max(3))).toMatchObject({ maxItems: 3 });
+  });
+
+  it('holds for every reply schema the jobs send', () => {
+    // The most length-limited arrays on any path from the root.
+    const limitedDepth = (node: unknown): number => {
+      if (Array.isArray(node)) return Math.max(0, ...node.map(limitedDepth));
+      if (!node || typeof node !== 'object') return 0;
+      const n = node as Record<string, unknown>;
+      const here = n.minItems !== undefined || n.maxItems !== undefined ? 1 : 0;
+      return here + Math.max(0, ...Object.values(n).map(limitedDepth));
+    };
+    for (const schema of [
+      ClassifyResponseSchema,
+      quizReplySchema,
+      ShareResponseSchema,
+      ...Object.values(SUMMARY_SCHEMAS),
+    ]) {
+      expect(limitedDepth(toProviderSchema(schema))).toBeLessThanOrEqual(1);
+    }
   });
 });

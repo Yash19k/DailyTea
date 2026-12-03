@@ -1,9 +1,25 @@
-import { closeDb, clusters, getDb, runMigrations, summaries, topPicks } from '@techpulse/core/db';
+import {
+  closeDb,
+  clusters,
+  getDb,
+  quizzes,
+  runMigrations,
+  summaries,
+  topPicks,
+  trends,
+} from '@techpulse/core/db';
 import { refreshCluster } from '@techpulse/core/pipeline';
-import type { Category } from '@techpulse/core/shared';
+import { weekStartOf, type Category } from '@techpulse/core/shared';
 import { addArticle, addCluster, addSource, resetDb } from '@techpulse/core/test';
 import { eq } from 'drizzle-orm';
-import { E2E_DOTS_TLDR, E2E_HOOKS, E2E_STORIES, type E2EStory } from './stories.mjs';
+import {
+  E2E_DOTS_TLDR,
+  E2E_HOOKS,
+  E2E_QUIZ,
+  E2E_STORIES,
+  E2E_TRENDS,
+  type E2EStory,
+} from './stories.mjs';
 
 interface StorySeed {
   key: E2EStory;
@@ -143,5 +159,34 @@ export async function seedE2E(databaseUrl: string): Promise<void> {
       contentVersion: dots!.version,
       createdAt: new Date(now - 120_000),
     });
+  // This week's quiz (the questions name seeded stories) and a rising-trends snapshot.
+  await getDb()
+    .insert(quizzes)
+    .values({
+      weekStart: weekStartOf(new Date(now)),
+      model: 'e2e-seed',
+      questions: E2E_QUIZ.map((q) => ({
+        question: q.question,
+        options: [...q.options] as [string, string, string, string],
+        correctIndex: q.correctIndex,
+        explanation: q.explanation,
+        clusterId: ids.get(q.story)!,
+        supportingSentence: q.supportingSentence,
+        outlet: 'E2E Wire',
+      })),
+    });
+  await getDb()
+    .insert(trends)
+    .values(
+      E2E_TRENDS.map((t) => ({
+        computedAt: new Date(now - 10 * 60_000),
+        entity: t.entity,
+        count24h: t.count24h,
+        baselineDaily: t.baselineDaily,
+        risingScore: t.risingScore,
+        isNew: t.baselineDaily === 0,
+        sparkline: [...t.sparkline],
+      })),
+    );
   await closeDb();
 }

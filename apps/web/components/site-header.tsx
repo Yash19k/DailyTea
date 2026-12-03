@@ -1,11 +1,13 @@
 import { Activity } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { NotificationsButton } from './notifications';
 import { SearchField, SearchForm } from './search-form';
+import { SiteNav } from './site-nav';
 import { ThemeToggle } from './theme-toggle';
 import { TimeAgo } from './time-ago';
 
-/** Logo, "Updated 3m ago", search and the theme toggle (SPEC §8.2). */
+/** Logo, "Updated 3m ago", search, notifications, the theme toggle and the sections (SPEC §8.2). */
 export function SiteHeader({ updatedAt }: { updatedAt: string | null }) {
   const searchClass = 'order-last w-full sm:order-none sm:ml-auto sm:w-64';
   return (
@@ -26,10 +28,12 @@ export function SiteHeader({ updatedAt }: { updatedAt: string | null }) {
         <Suspense fallback={<SearchField className={searchClass} />}>
           <SearchForm className={searchClass} />
         </Suspense>
-        <div className="ml-auto sm:ml-0">
+        <div className="ml-auto flex items-center gap-1 sm:ml-0">
+          <NotificationsButton />
           <ThemeToggle />
         </div>
       </div>
+      <SiteNav />
     </header>
   );
 }

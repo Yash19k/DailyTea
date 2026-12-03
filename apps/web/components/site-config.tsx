@@ -9,11 +9,14 @@ export interface SiteConfig {
   shareLinkTarget: ShareLinkTarget;
   /** SITE_URL without a trailing slash (links to our story pages). */
   siteUrl: string;
+  /** VAPID_PUBLIC_KEY for web push; null when push isn't configured. */
+  vapidPublicKey: string | null;
 }
 
 export const SiteConfigContext = createContext<SiteConfig>({
   shareLinkTarget: 'original',
   siteUrl: '',
+  vapidPublicKey: null,
 });
 
 export const useSiteConfig = (): SiteConfig => useContext(SiteConfigContext);
