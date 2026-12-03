@@ -6,8 +6,8 @@ export default function DigestNotFound() {
       <p className="font-mono text-sm text-accent-text">404</p>
       <h1 className="mt-1 text-xl font-semibold">No digest for that day</h1>
       <p className="mt-2 text-sm text-muted">
-        Digests are kept from the day TechPulse started, one per day with a Top 5. Check the date,
-        or pick one from the archive.
+        Digests are kept from the day DailyTea started, one per day with a Top 5. Check the date, or
+        pick one from the archive.
       </p>
       <div className="mt-5 flex justify-center gap-2">
         <Link

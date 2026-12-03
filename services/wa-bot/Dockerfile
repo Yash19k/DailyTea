@@ -1,4 +1,4 @@
-# OPTIONAL TechPulse WhatsApp bot (read README.md first). Node runs the TypeScript sources
+# OPTIONAL DailyTea WhatsApp bot (read README.md first). Node runs the TypeScript sources
 # directly (type stripping): no build step.
 FROM node:26-slim
 

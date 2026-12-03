@@ -1,4 +1,4 @@
-# CLAUDE.md — TechPulse
+# CLAUDE.md — DailyTea
 
 AI & tech news radar for a WhatsApp group: ingest → dedupe/cluster → rank (why-hot) →
 summarize → Top 5 → one-tap WhatsApp share. Requirements: [SPEC.md](SPEC.md). Plan +
@@ -91,7 +91,7 @@ Imports: `@dailytea/core/<folder>` resolves to `<folder>/index.ts` (package.json
 - Tests never call real LLMs: both Vitest configs force `LLM_PROVIDER=mock` / `EMBEDDING_PROVIDER=mock`. Swap providers with `setLLMProvidersForTesting`, script replies with `setMockResponder(feature, fn)`.
 - Tests live next to code as `*.test.ts`; DB integration tests are `*.int.test.ts` and use `TEST_DATABASE_URL` (`test/db.ts#resetDb` between tests). Parser tests use small synthetic fixtures, never saved copies of real pages.
 - Phase gate: `pnpm check` + `pnpm test:int` + a live run (`pnpm sources:check` / `pnpm ingest:once`) before committing; `pnpm test:e2e` too after web changes.
-- Outbound HTTP only through `util/http.ts` (honest `TechPulseBot` UA, per-host limit, retries). Never spoof a User-Agent or work around a site's 403/429 — disable the source and document it instead.
+- Outbound HTTP only through `util/http.ts` (honest `DailyTeaBot` UA, per-host limit, retries). Never spoof a User-Agent or work around a site's 403/429 — disable the source and document it instead.
 - Commits: clear imperative messages; no AI attribution lines.
 
 ## Gotchas
@@ -105,7 +105,7 @@ Imports: `@dailytea/core/<folder>` resolves to `<folder>/index.ts` (package.json
 - **Migrations need a direct connection** (`DATABASE_URL_UNPOOLED`); pooled PgBouncer URLs (Neon `-pooler`, Supabase 6543) break DDL sessions.
 - **AWS Free plan account**: RDS rejects backup retention > 1 day ("exceeds the maximum available to free tier customers"); a failed `CREATE` leaves the stack in `ROLLBACK_COMPLETE`, which must be deleted before deploying again. RDS (~$21/month) is paid from the plan's credits.
 - **RDS TLS**: node-postgres lets `sslmode` in the URL override the `ssl` option, so `connectionOptions()` strips it for `*.rds.amazonaws.com` and verifies against the bundled ap-south-1 roots (`db/rds-ca.ts`); never add `sslmode` to the RDS URL.
-- **RDS's public address looks like an idle Elastic IP**: `aws ec2 describe-addresses` lists it with no `InstanceId`, attached to the `RDSNetworkInterface` and marked `ServiceManaged: rds`. It is how the Lambdas reach the database, and it is the public IPv4 line of TechPulse's bill: never release it. To find a really idle address, look for Cost Explorer's `PublicIPv4:IdleAddress` usage type.
+- **RDS's public address looks like an idle Elastic IP**: `aws ec2 describe-addresses` lists it with no `InstanceId`, attached to the `RDSNetworkInterface` and marked `ServiceManaged: rds`. It is how the Lambdas reach the database, and it is the public IPv4 line of DailyTea's bill: never release it. To find a really idle address, look for Cost Explorer's `PublicIPv4:IdleAddress` usage type.
 - **Function URL behind CloudFront**: never forward the viewer's `Host` (the URL answers only to its own host): use AllViewerExceptHostHeader. Lambda OAC is unusable here (POST bodies need an `x-amz-content-sha256` header browsers don't send), hence the origin secret + `middleware.ts`.
 - **Lambda Web Adapter**: `run.sh` is the handler and must have LF endings (build.mjs writes it; SAM zips it 0755 on Windows); readiness is a TCP check so a DB outage doesn't fail cold starts. Next standalone listens on `PORT=8080`, `HOSTNAME=127.0.0.1`.
 - **SAM CLI isn't on the Git Bash PATH** here: the deploy script falls back to `C:\Program Files\Amazon\AWSSAMCLI\bin\sam.cmd`.
@@ -113,7 +113,7 @@ Imports: `@dailytea/core/<folder>` resolves to `<folder>/index.ts` (package.json
 - **SSM values reach a function only when a new container starts**, and SAM names code uploads by a content hash: redeploying unchanged code restarts nothing. Deploys pass `ConfigVersion` (a hash of the SSM parameters' names and versions) into each function's environment as `CONFIG_VERSION`, so after `pnpm aws:secrets` changed a value, `pnpm deploy:web` + `pnpm deploy:jobs` apply it.
 - **Bedrock on this account**: the Nova Lite/Micro quotas are 0 (AWS Free plan), so every call is `ThrottlingException: Too many tokens per day`, and the templates grant no `bedrock:InvokeModel*`. Gemini is the provider in production.
 - **CloudWatch bills a metric-math alarm per metric in its expression**: the jobs stack's 3 alarms are 14 alarm metrics (10 free). Adding a function to an alarm adds $0.10/month.
-- **`pnpm prod …` never reads `.env.local`** (`TECHPULSE_PROD=1` makes `_env.ts` skip it), so a local `DATABASE_URL_UNPOOLED` can't redirect a production migration.
+- **`pnpm prod …` never reads `.env.local`** (`DAILYTEA_PROD=1` makes `_env.ts` skip it), so a local `DATABASE_URL_UNPOOLED` can't redirect a production migration.
 - **Gemini**: `gemini-2.5-flash`/`-pro` were shut down 2026-12-01; 3.6+/3.5-Lite reject `temperature`/`top_p`/`top_k` on newer models — don't send them. `gemini-embedding-2` has no `taskType` (prefix the text instead) and returns ONE aggregated vector if you pass several strings as `contents` — wrap each text in its own Content object. Free-tier limits are only visible in the AI Studio dashboard.
 - **OpenAI**: `gpt-5-nano`/`gpt-5-mini` shut down 2026-12-11; defaults are `gpt-6-luna` / `gpt-6.1-terra`.
 - **Bedrock from ap-south-1**: Nova models need an inference profile (`apac.amazon.nova-lite-v1:0`); no Bedrock embedding model offers 768 dims, so Bedrock-only setups cluster lexically unless `EMBEDDING_PROVIDER=gemini|openai`.

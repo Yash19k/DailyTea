@@ -32,7 +32,7 @@ function bearer(req: Request): string | null {
 }
 
 const sign = (key: string, exp: number) =>
-  createHmac('sha256', key).update(`techpulse-admin:${exp}`).digest('base64url');
+  createHmac('sha256', key).update(`dailytea-admin:${exp}`).digest('base64url');
 
 /** A new session cookie value, valid for ADMIN_SESSION_DAYS. */
 export function createAdminSession(now: number = Date.now()): { value: string; maxAge: number } {

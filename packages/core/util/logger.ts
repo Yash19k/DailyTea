@@ -4,7 +4,7 @@ function create(dest?: DestinationStream): Logger {
   return pino(
     {
       level: process.env.LOG_LEVEL ?? (process.env.NODE_ENV === 'test' ? 'silent' : 'info'),
-      base: { app: 'techpulse' },
+      base: { app: 'dailytea' },
       timestamp: pino.stdTimeFunctions.isoTime,
       formatters: { level: (label) => ({ level: label }) },
       redact: {

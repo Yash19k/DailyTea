@@ -1,6 +1,6 @@
-import { Activity } from 'lucide-react';
 import Link from 'next/link';
 import { Suspense } from 'react';
+import { BrandMark } from '@/lib/brand';
 import { NotificationsButton } from './notifications';
 import { SearchField, SearchForm } from './search-form';
 import { SiteNav } from './site-nav';
@@ -17,8 +17,8 @@ export function SiteHeader({ updatedAt }: { updatedAt: string | null }) {
           href="/"
           className="flex min-h-9 items-center gap-2 text-[17px] font-semibold tracking-tight"
         >
-          <Activity aria-hidden className="size-5 text-accent-text" strokeWidth={2.5} />
-          TechPulse
+          <BrandMark className="size-5 text-accent-text" />
+          DailyTea
         </Link>
         {updatedAt && (
           <p className="font-mono text-[11px] text-muted">
@@ -42,7 +42,7 @@ export function SiteFooter() {
   return (
     <footer className="border-t border-border">
       <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-6 text-xs text-muted">
-        <span>TechPulse · the AI &amp; tech stories worth sharing</span>
+        <span>DailyTea · the AI &amp; tech stories worth sharing</span>
         <Link href="/about" className="underline underline-offset-2 hover:text-fg">
           About &amp; sources
         </Link>

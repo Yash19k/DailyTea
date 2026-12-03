@@ -102,7 +102,7 @@ export async function seedE2E(databaseUrl: string): Promise<void> {
         outlet: o.name,
         outletDomain: o.domain,
         url: `https://${o.domain}/e2e/${cluster.id.slice(0, 8)}`,
-        excerpt: `${o.title}. A synthetic article written for the end-to-end tests of TechPulse.`,
+        excerpt: `${o.title}. A synthetic article written for the end-to-end tests of DailyTea.`,
         contentStatus: 'ok',
         publishedAt: at,
         fetchedAt: at,

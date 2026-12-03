@@ -21,7 +21,7 @@ describe('middleware (origin check)', () => {
     const direct = call();
     expect(direct.status).toBe(403);
     expect(await direct.json()).toEqual({
-      error: { code: 'forbidden', message: 'Open TechPulse through its public address.' },
+      error: { code: 'forbidden', message: 'Open DailyTea through its public address.' },
     });
     expect(call({ 'x-origin-verify': `${SECRET}x` }).status).toBe(403);
     expect(call({ 'x-origin-verify': 'wrong' }).status).toBe(403);

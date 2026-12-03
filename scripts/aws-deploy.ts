@@ -1,5 +1,5 @@
 /**
- * `pnpm deploy:base | deploy:jobs | deploy:web` — deploys one TechPulse stack to AWS
+ * `pnpm deploy:base | deploy:jobs | deploy:web` — deploys one DailyTea stack to AWS
  * (region ap-south-1, your local AWS CLI login). See README "Deploying to AWS".
  *
  *   base  RDS Postgres, artifacts bucket, alerts topic, $5 budget (infra/base.yaml).

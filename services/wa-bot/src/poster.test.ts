@@ -8,7 +8,7 @@ import { postBreaking, postDigest, type PostDeps } from './poster.ts';
 
 const GROUP = '120363000000000001@g.us';
 const NOW = new Date('2026-12-03T03:00:20Z'); // 08:30 IST
-const DIGEST: DigestForBot = { date: '2026-12-03', text: '☀️ *TechPulse · Top 5*', postedAt: null };
+const DIGEST: DigestForBot = { date: '2026-12-03', text: '☀️ *DailyTea · Top 5*', postedAt: null };
 const STORY: BreakingForBot = {
   id: '00000000-0000-4000-8000-000000000001',
   title: 'Big launch',

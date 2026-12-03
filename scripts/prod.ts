@@ -25,7 +25,7 @@ if (!command || (command !== 'migrate' && !scripts[command])) {
 }
 
 // _env.ts skips .env.local when this is set, so local settings never leak into a prod run.
-process.env.TECHPULSE_PROD = '1';
+process.env.DAILYTEA_PROD = '1';
 const names = await loadSsmEnv(SSM_PREFIX, REGION);
 if (!names.includes('DATABASE_URL')) {
   console.error(

@@ -130,7 +130,7 @@ export function NotificationsButton() {
 
             {support === 'ios-install' && (
               <p data-install-hint className="mt-3 rounded-lg bg-accent-soft p-3 text-sm">
-                On iPhone and iPad, notifications work once TechPulse is on your home screen: tap{' '}
+                On iPhone and iPad, notifications work once DailyTea is on your home screen: tap{' '}
                 <Share aria-label="Share" className="inline size-4 align-text-bottom" /> Share →{' '}
                 <strong>Add to Home Screen</strong>, then open it from there.
               </p>
@@ -230,7 +230,7 @@ export function NotificationsButton() {
                 onClick={() => void installEvent.prompt().then(() => setInstallEvent(null))}
                 className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-md border border-border text-sm hover:bg-surface-2"
               >
-                <Download aria-hidden className="size-4" /> Install TechPulse as an app
+                <Download aria-hidden className="size-4" /> Install DailyTea as an app
               </button>
             )}
 

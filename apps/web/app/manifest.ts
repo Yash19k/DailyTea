@@ -4,8 +4,8 @@ import type { MetadataRoute } from 'next';
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: '/',
-    name: 'TechPulse · AI & tech news radar',
-    short_name: 'TechPulse',
+    name: 'DailyTea · AI & tech news radar',
+    short_name: 'DailyTea',
     description:
       'The AI and tech stories worth sharing today: duplicates merged, ranked by how hot they are.',
     start_url: '/?source=pwa',

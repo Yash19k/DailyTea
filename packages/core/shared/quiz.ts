@@ -60,5 +60,5 @@ export interface QuizListItem {
 
 /** "Share my score" (SPEC §11.5). */
 export function quizScoreText(score: number, total: number, link: string): string {
-  return `I got ${score}/${total} on this week's TechPulse quiz 🧠 ${link}`;
+  return `I got ${score}/${total} on this week's DailyTea quiz 🧠 ${link}`;
 }

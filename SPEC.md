@@ -1,8 +1,10 @@
-# Build "TechPulse": an AI & tech news radar for our WhatsApp group
+# Build "DailyTea": an AI & tech news radar for our WhatsApp group
+
+> Renamed from TechPulse to **DailyTea** on 2026-12-04; the requirements are unchanged.
 
 > **How to use this file:** create an empty folder, save this file in it as `SPEC.md`, open Claude Code there and say:
 > *"Read SPEC.md fully and build the project, following section 0 exactly."*
-> ("TechPulse" is a working name. Rename it anywhere you like.)
+> ("DailyTea" is a working name. Rename it anywhere you like.)
 
 ---
 
@@ -65,7 +67,7 @@ All LLM model IDs come from env vars: `LLM_MODEL_FAST` is the cheapest current F
 ### Folder layout
 
 ```
-techpulse/
+dailytea/
 ├─ apps/web/                  # Next.js site + API route handlers
 ├─ packages/core/             # all domain logic, framework-free and unit-testable
 │  ├─ db/                     # drizzle schema, migrations, client (pooled)
@@ -159,7 +161,7 @@ Put every source in `packages/core/sources/sources.config.ts` as data: `{ id, na
 **Categories** (a fixed enum): `AI & LLMs`, `Research`, `Big Tech`, `Startups & Funding`, `Dev Tools & Open Source`, `Cloud & AWS`, `Security`, `Gadgets & Hardware`, `India Tech`, `Policy & Regulation`.
 
 ### 3.3 Polite fetching rules
-- User-Agent: `TechPulseBot/1.0 (+${SITE_URL}/about)`.
+- User-Agent: `DailyTeaBot/1.0 (+${SITE_URL}/about)`.
 - Conditional GET (ETag / If-Modified-Since) for feeds; store the validators per source.
 - 10s timeout, 2 retries with exponential backoff and jitter, at most 2 concurrent requests per domain.
 - Respect robots.txt for article-page extraction (cache robots rules for 24h).
@@ -354,14 +356,14 @@ WhatsApp formatting: `*bold*`, `_italic_`, `~strike~`, ```` ```mono``` ````. Mar
 • {tldr bullet 2}
 
 🔗 {link}
-_{N} sources covering this · via TechPulse_
+_{N} sources covering this · via DailyTea_
 ```
 `{link}` is the original article by default. With `SHARE_LINK_TARGET=story`, it's our `/story/[id]` page instead, which has an OG image.
 
 **Daily digest:**
 ```
 {SITE_URL}/digest/{date}
-☀️ *TechPulse · Top 5 for {Wed, 3 Dec}*
+☀️ *DailyTea · Top 5 for {Wed, 3 Dec}*
 
 *1. {headline}*
 {hook}
@@ -423,7 +425,7 @@ A chat panel on `/story/[id]`. Context: the extracted text of the top 3 member a
 
 ### 11.5 Weekly current-affairs quiz
 - Sunday 10:00 IST: generate 10 multiple-choice questions from the week's top 20 clusters (by peak hot score + shares). Each has a question, 4 options, a correct index, a one-line explanation, a cluster link, and **the supporting sentence from the source text**. Drop any question the model can't support with a sentence. Validate that exactly one option is correct.
-- `/quiz`: one question at a time with instant feedback, then a final score, a leaderboard by nickname (one attempt per device per quiz), and **Share my score** (WhatsApp text: "I got 8/10 on this week's TechPulse quiz 🧠 {link}"). Older quizzes are playable in practice mode, without the leaderboard.
+- `/quiz`: one question at a time with instant feedback, then a final score, a leaderboard by nickname (one attempt per device per quiz), and **Share my score** (WhatsApp text: "I got 8/10 on this week's DailyTea quiz 🧠 {link}"). Older quizzes are playable in practice mode, without the leaderboard.
 
 ### 11.6 PWA + push notifications
 - Web app manifest, icons, and a service worker (use the currently recommended Next.js approach). Offline cache of the last loaded feed. Show an install hint, especially on iOS, where web push only works after "Add to Home Screen".
@@ -578,4 +580,4 @@ WA_GROUP_JID=
 1. A working production site on Amplify, plus the jobs stack on AWS, updating itself.
 2. A repo with `README.md`, `CLAUDE.md`, `PLAN.md`, a passing test suite and a clean typecheck/lint.
 3. `docs/` with screenshots (home, story, digest, trends, quiz, admin) and a one-page architecture diagram (Mermaid).
-4. A short "Operating TechPulse" section in the README: adding a source, tuning ranking, checking costs and quotas, switching the LLM provider, and what to do when a source breaks.
+4. A short "Operating DailyTea" section in the README: adding a source, tuning ranking, checking costs and quotas, switching the LLM provider, and what to do when a source breaks.

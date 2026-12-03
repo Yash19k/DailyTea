@@ -1,8 +1,8 @@
 > ⚠️ This uses an **unofficial** WhatsApp Web client library. Automating a personal account is against WhatsApp's Terms of Service, and **the number can be banned**. Use a spare number/SIM, never your main one. It posts at most 1–3 messages a day, only to our own group.
 
-# TechPulse WhatsApp bot (optional, off by default)
+# DailyTea WhatsApp bot (optional, off by default)
 
-A small Node service that posts TechPulse's daily digest to one WhatsApp group by itself
+A small Node service that posts DailyTea's daily digest to one WhatsApp group by itself
 (SPEC §10.3). You don't need it: the site's digest page already makes posting three taps
 (push reminder → **Send to WhatsApp** → send). Run it only if you accept the risk above.
 
@@ -46,7 +46,7 @@ What it does:
 On the always-on machine:
 
 ```sh
-git clone <this repo> techpulse && cd techpulse/services/wa-bot
+git clone <this repo> dailytea && cd dailytea/services/wa-bot
 cp .env.example .env        # fill in SITE_URL and BOT_TOKEN; leave ENABLE_WA_BOT=false for now
 ```
 
@@ -61,7 +61,7 @@ cp .env.example .env        # fill in SITE_URL and BOT_TOKEN; leave ENABLE_WA_BO
    device, and scan it. The command then lists the groups with their ids:
 
    ```
-     120363000000000001@g.us            TechPulse test (3 members)
+     120363000000000001@g.us            DailyTea test (3 members)
    ```
 
 3. Put the id in `.env` as `WA_GROUP_JID`, set `ENABLE_WA_BOT=true`, and start it:
@@ -104,7 +104,7 @@ the next morning. If someone already tapped "Yes, posted" that day, the bot logs
 | The number got banned                             | That is the risk this README starts with. Switch the bot off (`ENABLE_WA_BOT=false`) and go back to the 3-tap digest page.                       |
 
 To stop the bot: `docker compose down` (the session stays for next time). To remove it for
-good: unlink it on the phone (Linked devices → the "TechPulse bot" entry → Log out), then
+good: unlink it on the phone (Linked devices → the "DailyTea bot" entry → Log out), then
 `docker compose down -v` (deletes the session and the ledger).
 
 ## Without Docker
@@ -137,7 +137,7 @@ WhatsApp or the network: posting runs against fakes (`src/poster.test.ts`, `src/
 | `src/whatsapp.ts`    | the Baileys session: QR, reconnecting (`src/reconnect.ts` decides), send, typing, groups |
 | `src/poster.ts`      | posting the digest / a breaking story once                                               |
 | `src/runner.ts`      | when to try: the digest window, one attempt at a time                                    |
-| `src/api.ts`         | the TechPulse API, with `BOT_TOKEN`                                                      |
+| `src/api.ts`         | the DailyTea API, with `BOT_TOKEN`                                                       |
 | `src/ledger.ts`      | what was sent (`data/ledger.json`)                                                       |
 | `src/status.ts`      | heartbeat to `/api/bot/status`                                                           |
 | `src/health.ts`      | `GET /health`                                                                            |

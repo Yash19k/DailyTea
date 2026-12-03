@@ -6,7 +6,7 @@ import Link from 'next/link';
 
 export const metadata: Metadata = {
   title: 'Daily digests',
-  description: 'Every daily Top 5 TechPulse has built, newest first.',
+  description: 'Every daily Top 5 DailyTea has built, newest first.',
 };
 
 const PAGE = 30;

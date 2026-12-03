@@ -1,5 +1,5 @@
 /*
- * TechPulse service worker (SPEC §11.6): web push notifications, and an offline copy of
+ * DailyTea service worker (SPEC §11.6): web push notifications, and an offline copy of
  * the last loaded feed. Plain JavaScript, served as-is from /sw.js (no build step).
  * Bump VERSION to drop the old caches.
  */
@@ -47,10 +47,10 @@ async function cacheFirst(request) {
 }
 
 const OFFLINE_HTML = `<!doctype html><html lang="en"><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline · TechPulse</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Offline · DailyTea</title>
 <body style="margin:0;padding:2rem;background:#0a0a0b;color:#ededef;font:16px system-ui,sans-serif">
 <h1 style="font-size:1.25rem">You’re offline</h1>
-<p style="color:#a0a0ab">Open TechPulse once while online and the latest feed stays readable here.</p>
+<p style="color:#a0a0ab">Open DailyTea once while online and the latest feed stays readable here.</p>
 <p><a href="/" style="color:#ff8a33">Try again</a></p></body></html>`;
 
 async function offlinePage() {
@@ -117,7 +117,7 @@ self.addEventListener('push', (event) => {
     options.tag = data.tag;
     options.renotify = true;
   }
-  event.waitUntil(self.registration.showNotification(data.title || 'TechPulse', options));
+  event.waitUntil(self.registration.showNotification(data.title || 'DailyTea', options));
 });
 
 self.addEventListener('notificationclick', (event) => {

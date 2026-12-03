@@ -52,7 +52,7 @@ describe('storyShareText', () => {
       • Free in the US first.
 
       🔗 https://techcrunch.com/2026/12/03/openai-dots
-      _3 sources covering this · via TechPulse_"
+      _3 sources covering this · via DailyTea_"
     `);
   });
 
@@ -68,7 +68,7 @@ describe('storyShareText', () => {
       "🔥 *Hospital chain reports a data breach*
 
       🔗 https://example.com/breach
-      _1 source covering this · via TechPulse_"
+      _1 source covering this · via DailyTea_"
     `);
   });
 
@@ -109,15 +109,15 @@ describe('digestText', () => {
 
   it('renders the SPEC §9 digest with our page first', () => {
     const text = digestText({
-      siteUrl: 'https://techpulse.example',
+      siteUrl: 'https://dailytea.example',
       date: '2026-12-03',
       items,
       trending: ['Gemini 4', 'Ergo', 'post-quantum', 'ignored'],
     });
-    expect(text.split('\n')[0]).toBe('https://techpulse.example/digest/2026-12-03');
+    expect(text.split('\n')[0]).toBe('https://dailytea.example/digest/2026-12-03');
     expect(text).toMatchInlineSnapshot(`
-      "https://techpulse.example/digest/2026-12-03
-      ☀️ *TechPulse · Top 5 for Thu, 3 Dec*
+      "https://dailytea.example/digest/2026-12-03
+      ☀️ *DailyTea · Top 5 for Thu, 3 Dec*
 
       *1. Gemini 4 Live adds live translation for 70 languages*
       Real-time translation in calls, on Android first
@@ -141,7 +141,7 @@ describe('digestText', () => {
       url: `https://news.example/${'path/'.repeat(10)}${i}`,
     }));
     const text = digestText({
-      siteUrl: 'https://techpulse.example',
+      siteUrl: 'https://dailytea.example',
       date: '2026-12-03',
       items: long,
       trending: ['a', 'b', 'c'],

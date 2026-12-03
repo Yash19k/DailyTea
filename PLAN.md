@@ -1,4 +1,4 @@
-# TechPulse — build plan
+# DailyTea — build plan
 
 Source of truth for requirements: [SPEC.md](SPEC.md). This file breaks the spec's phases (§15) into
 tasks, fixes the folder tree, and records every assumption made instead of asking.
@@ -125,7 +125,7 @@ Confirmed on 2026-12-03 ("complete all the phases dont ask"). The bot ships swit
 ## Phase 10 — Hardening & docs
 
 - [x] Error and empty states sweep: every page against an empty database and a stopped one; 404 pages for missing digests and quizzes, `global-error.tsx`, admin empty states (assumption 108)
-- [x] README rewrite: quick start, configuration, how it works, ranking, the site, deploying to AWS, costs, "Operating TechPulse" (is it working, adding a source, tuning ranking, costs and quotas, switching the LLM provider, when a source breaks), tests, the bot
+- [x] README rewrite: quick start, configuration, how it works, ranking, the site, deploying to AWS, costs, "Operating DailyTea" (is it working, adding a source, tuning ranking, costs and quotas, switching the LLM provider, when a source breaks), tests, the bot
 - [x] `docs/`: `architecture.md` (one Mermaid diagram, checked with mermaid 11.17.2's parser) and 7 screenshots: home (desktop and phone), story, digest, trends, quiz, admin (assumption 112)
 - [x] Deploy and setup fixes found while writing it: `CONFIG_VERSION` restarts functions after a configuration change (assumption 110), `spawnCommand` (assumption 109), `gen:tokens --write` (assumption 115), the alarm-cost correction (assumption 82), Bedrock's live result (assumption 111)
 - [x] Verify: a fresh clone set up by following the README alone (assumption 113)
@@ -136,7 +136,7 @@ Confirmed on 2026-12-03 ("complete all the phases dont ask"). The bot ships swit
 ## Final folder tree
 
 ```
-techpulse/
+dailytea/
 ├─ apps/web/                         Next.js App Router site + API route handlers (thin)
 │  ├─ app/                           pages: /, story/[id], digest/{today,[date]}, trends, group, quiz, about, admin
 │  │  └─ api/                        feed, story/[id]/{summary,chat,react,shared}, top5, trends, digest, quiz, push, admin/*
@@ -199,7 +199,7 @@ techpulse/
 17. `maxItemsPerRun` keeps the feed's own order (newest-first for RSS, relevance for Google News) and is applied before DB dedupe, so older items beyond the cap are skipped on purpose.
 18. Bluesky, when credentials are missing, reports `SKIP` (not a failure, never auto-disabled).
 19. Google News redirect links are resolved only by decoding the link payload locally (no calls to Google's internal endpoints). Modern ids are opaque, so those items keep the Google link, cluster by title only, and are never text-extracted.
-20. **robots.txt applies to crawled pages**: scrape_list pages, GitHub Trending and article extraction. It follows RFC 9309 (4xx → allowed, 5xx/unreachable → disallowed) and is cached 24 h per process. Feeds and JSON APIs are fetched as feed-reader traffic: Google News' robots.txt disallows `/rss/search` for `*`, but that RSS exists for readers and the spec mandates it. We always send the honest `TechPulseBot/1.0 (+SITE_URL/about)` User-Agent.
+20. **robots.txt applies to crawled pages**: scrape_list pages, GitHub Trending and article extraction. It follows RFC 9309 (4xx → allowed, 5xx/unreachable → disallowed) and is cached 24 h per process. Feeds and JSON APIs are fetched as feed-reader traffic: Google News' robots.txt disallows `/rss/search` for `*`, but that RSS exists for readers and the spec mandates it. We always send the honest `DailyTeaBot/1.0 (+SITE_URL/about)` User-Agent.
 21. **GitHub Trending pages carry no `?since=daily`.** GitHub's robots.txt disallows `/*?since=*`, and `/trending` already defaults to daily.
 22. **VentureBeat AI is seeded disabled.** Its feed answers 429 to our honest User-Agent (2026-12-03), and we don't spoof User-Agents. It can be re-enabled from /admin.
 23. Meta AI's blog server-renders about 10 posts, and the newest was months old on 2026-12-03, so it is usually `EMPTY`. It stays enabled (hourly, cheap) to catch new posts.
@@ -365,7 +365,7 @@ techpulse/
       Unless `ENABLE_WA_BOT=true` it serves an idle `/health` and never contacts WhatsApp.
 
 103.  **Posting once.** The site's `posted_at` decides: the bot checks it before its random wait and again right before sending, so a "Yes, posted" tap or an earlier bot run wins. A local ledger (`data/ledger.json`) records the send before the bot tells the site, so a crash in between ends with a mark, not a second post. If the digest isn't there yet (no Top 5, a restart, no connection), the bot retries every 10 minutes for 3 hours after `DIGEST_TIME`, then gives up for the day.
-104.  **A quiet client.** No message handlers, no history sync, not shown as online, status updates and channels ignored. A random 5–40 s wait and 2–4 s of "typing…" come before each post. At most one digest and one breaking story a day, to one group (`WA_GROUP_JID`). It links as the device "TechPulse bot" (Ubuntu), so it is easy to find and unlink on the phone. The README opens with the SPEC's warning: an unofficial client can get the number banned, so use a spare number.
+104.  **A quiet client.** No message handlers, no history sync, not shown as online, status updates and channels ignored. A random 5–40 s wait and 2–4 s of "typing…" come before each post. At most one digest and one breaking story a day, to one group (`WA_GROUP_JID`). It links as the device "DailyTea bot" (Ubuntu), so it is easy to find and unlink on the phone. The README opens with the SPEC's warning: an unofficial client can get the number banned, so use a spare number.
 105.  **Reconnecting** (`src/reconnect.ts`, one decision per close code):
 
       | Close code                          | What the bot does                                                        |
@@ -389,7 +389,7 @@ techpulse/
 
 107.  **Packaging.** Node ≥ 24 runs the TypeScript sources directly (type stripping, `erasableSyntaxOnly`), so there is no build step.
       - Docker: `node:26-slim`, `npm ci --omit=dev --ignore-scripts`, the unprivileged `node` user, a HEALTHCHECK on `/health`, and `init: true`.
-      - Compose has a fixed project name (`techpulse-wa-bot`), so the session volume is the same whichever folder you run it from. Inside the container, `environment:` fixes the folders and port 8080; `WA_BOT_HEALTH_PORT` changes only the host port.
+      - Compose has a fixed project name (`dailytea-wa-bot`), so the session volume is the same whichever folder you run it from. Inside the container, `environment:` fixes the folders and port 8080; `WA_BOT_HEALTH_PORT` changes only the host port.
       - The bot is its own npm package (`baileys` 7.0.1, `node-cron` 4.6, `pino` 9, `qrcode-terminal`, `zod` 4), outside the pnpm workspace. Peer dependencies are off because Baileys' `sharp` isn't needed for text, so `vite` is listed for Vitest.
 
 ### Hardening and docs (Phase 10, 2026-12-03)

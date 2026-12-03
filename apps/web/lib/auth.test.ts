@@ -20,7 +20,7 @@ const req = (headers: Record<string, string> = {}) =>
 beforeEach(() => {
   vi.stubEnv('ADMIN_TOKEN', ADMIN);
   vi.stubEnv('BOT_TOKEN', BOT);
-  vi.stubEnv('SITE_URL', 'https://techpulse.test');
+  vi.stubEnv('SITE_URL', 'https://dailytea.test');
   resetEnvCache();
 });
 afterEach(() => {

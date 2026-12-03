@@ -8,7 +8,7 @@ import { ImageResponse } from 'next/og';
  * message, which is this page, so the image lists the five headlines.
  */
 
-export const alt = 'TechPulse daily digest: the Top 5 AI and tech stories';
+export const alt = 'DailyTea daily digest: the Top 5 AI and tech stories';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -39,7 +39,7 @@ export default async function Image({ params }: { params: Promise<{ date: string
       }}
     >
       <div style={{ display: 'flex', alignItems: 'baseline', fontSize: 30 }}>
-        <span style={{ color: '#ff8a33', fontWeight: 700 }}>TechPulse</span>
+        <span style={{ color: '#ff8a33', fontWeight: 700 }}>DailyTea</span>
         <span style={{ color: '#a0a0ab', marginLeft: 14 }}>· {heading}</span>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', marginTop: 30 }}>

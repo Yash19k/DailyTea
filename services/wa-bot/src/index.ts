@@ -1,5 +1,5 @@
 /**
- * TechPulse's OPTIONAL WhatsApp bot (SPEC §10.3). Read README.md first: it automates a
+ * DailyTea's OPTIONAL WhatsApp bot (SPEC §10.3). Read README.md first: it automates a
  * WhatsApp account through an unofficial library, which can get the number banned.
  *
  *   node src/index.ts          run: post the daily digest (and, if enabled, one breaking story)

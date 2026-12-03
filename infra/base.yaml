@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
-  TechPulse base: deploy-artifacts bucket, alerts topic, monthly AWS Budget and the
+  DailyTea base: deploy-artifacts bucket, alerts topic, monthly AWS Budget and the
   PostgreSQL 18 database (Amazon RDS, pgvector). Deployed with `pnpm deploy:base`.
 
 Parameters:
@@ -89,7 +89,7 @@ Resources:
     Type: AWS::SNS::Topic
     Properties:
       TopicName: techpulse-alerts
-      DisplayName: TechPulse alerts
+      DisplayName: DailyTea alerts
 
   AlertsTopicPolicy:
     Type: AWS::SNS::TopicPolicy
@@ -161,7 +161,7 @@ Resources:
     Type: AWS::EC2::SecurityGroup
     Properties:
       GroupName: techpulse-db
-      GroupDescription: TechPulse Postgres (public endpoint, TLS only)
+      GroupDescription: DailyTea Postgres (public endpoint, TLS only)
       VpcId: !Ref VpcId
       SecurityGroupIngress:
         - IpProtocol: tcp

@@ -67,7 +67,7 @@ test('one tap on "Send to WhatsApp" opens WhatsApp with the formatted message', 
       `• ${E2E_DOTS_TLDR.bullets[1]}`,
       '',
       `🔗 https://techcrunch.com/e2e/${id.slice(0, 8)}`,
-      '_3 sources covering this · via TechPulse_',
+      '_3 sources covering this · via DailyTea_',
     ].join('\n'),
   );
 
@@ -98,7 +98,7 @@ test('"Not yet" closes the prompt without recording a share', async ({ page, isM
     E2E_HOOKS.graviton,
     '',
     expect.stringMatching(/^🔗 https:\/\/aws\.amazon\.com\/e2e\//),
-    '_1 source covering this · via TechPulse_',
+    '_1 source covering this · via DailyTea_',
   ]);
   const prompt = page.getByRole('dialog', { name: 'Posted it to the group?' });
   await prompt.getByRole('button', { name: 'Not yet' }).click();

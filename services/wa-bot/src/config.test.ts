@@ -22,7 +22,7 @@ describe('config', () => {
   it('reads a full configuration', () => {
     const c = loadConfig({
       ENABLE_WA_BOT: 'TRUE',
-      SITE_URL: 'https://techpulse.example/',
+      SITE_URL: 'https://dailytea.example/',
       BOT_TOKEN: TOKEN,
       WA_GROUP_JID: '120363000000000001@g.us',
       DIGEST_TIME: '07:45',
@@ -31,12 +31,12 @@ describe('config', () => {
     });
     expect(c).toMatchObject({
       ENABLE_WA_BOT: true,
-      SITE_URL: 'https://techpulse.example',
+      SITE_URL: 'https://dailytea.example',
       DIGEST_TIME: '07:45',
       WA_BOT_BREAKING: true,
       HEALTH_PORT: 9090,
     });
-    expect(siteAccess(c)).toEqual({ siteUrl: 'https://techpulse.example', botToken: TOKEN });
+    expect(siteAccess(c)).toEqual({ siteUrl: 'https://dailytea.example', botToken: TOKEN });
   });
 
   it('rejects bad values, naming the setting', () => {
@@ -47,7 +47,7 @@ describe('config', () => {
     expect(() => loadConfig({ BOT_TOKEN: 'short' })).toThrow(/BOT_TOKEN/);
     expect(() => loadConfig({ TIMEZONE: 'Mars/Olympus_Mons' })).toThrow(/TIMEZONE/);
     expect(() => loadConfig({ ENABLE_WA_BOT: 'yes' })).toThrow(/ENABLE_WA_BOT/);
-    expect(() => loadConfig({ SITE_URL: 'ftp://techpulse.example' })).toThrow(/SITE_URL/);
+    expect(() => loadConfig({ SITE_URL: 'ftp://dailytea.example' })).toThrow(/SITE_URL/);
     expect(() => siteAccess(loadConfig({}))).toThrow('Set SITE_URL and BOT_TOKEN');
   });
 

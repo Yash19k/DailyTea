@@ -6,7 +6,7 @@ export default function NotFound() {
       <p className="font-mono text-sm text-accent-text">404</p>
       <h1 className="mt-1 text-xl font-semibold">Nothing here</h1>
       <p className="mt-2 text-sm text-muted">
-        This page doesn’t exist, or the story is no longer on TechPulse.
+        This page doesn’t exist, or the story is no longer on DailyTea.
       </p>
       <Link
         href="/"

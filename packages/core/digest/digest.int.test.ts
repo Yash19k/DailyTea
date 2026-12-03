@@ -96,13 +96,13 @@ describe('buildDigest', () => {
     expect(built.items[0]).toMatchObject({
       clusterId: a!.id,
       url: 'https://a.example.com/gemini-4',
-      storyUrl: `https://techpulse.test/story/${a!.id}`,
+      storyUrl: `https://dailytea.test/story/${a!.id}`,
       sourceCount: 4,
     });
     expect(built.trendingTerms).toEqual(['Gemini 4']);
     const lines = built.whatsappText.split('\n');
-    expect(lines[0]).toBe(`https://techpulse.test/digest/${TODAY}`);
-    expect(lines[1]).toBe('☀️ *TechPulse · Top 5 for Thu, 3 Dec*');
+    expect(lines[0]).toBe(`https://dailytea.test/digest/${TODAY}`);
+    expect(lines[1]).toBe('☀️ *DailyTea · Top 5 for Thu, 3 Dec*');
     expect(built.whatsappText).toContain('📈 Trending: Gemini 4');
   });
 });

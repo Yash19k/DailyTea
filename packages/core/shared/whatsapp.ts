@@ -57,7 +57,7 @@ export interface StoryShareInput {
  *     • {tldr bullet 2}
  *
  *     🔗 {link}
- *     _{N} sources covering this · via TechPulse_
+ *     _{N} sources covering this · via DailyTea_
  *
  * The hook and the bullets are left out when the story has none yet.
  */
@@ -69,7 +69,7 @@ export function storyShareText(s: StoryShareInput): string {
   lines.push(
     '',
     `🔗 ${s.link.trim()}`,
-    `_${plural(s.sourceCount, 'source', 'sources')} covering this · via TechPulse_`,
+    `_${plural(s.sourceCount, 'source', 'sources')} covering this · via DailyTea_`,
   );
   return lines.join('\n');
 }
@@ -126,7 +126,7 @@ export function digestText(d: DigestShareInput): string {
   const build = (hookWords: number, headlineChars: number): string => {
     const lines = [
       `${d.siteUrl.replace(/\/+$/, '')}/digest/${d.date}`,
-      `☀️ *TechPulse · Top 5 for ${formatDigestDate(d.date)}*`,
+      `☀️ *DailyTea · Top 5 for ${formatDigestDate(d.date)}*`,
     ];
     items.forEach((item, i) => {
       lines.push('', `*${i + 1}. ${chars(item.headline, headlineChars)}*`);

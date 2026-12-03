@@ -72,7 +72,7 @@ export class WhatsApp implements Sender {
       auth: state,
       ...(version ? { version } : {}),
       logger: this.#opts.logger,
-      browser: Browsers.ubuntu('TechPulse bot'),
+      browser: Browsers.ubuntu('DailyTea bot'),
       markOnlineOnConnect: false,
       syncFullHistory: false,
       shouldSyncHistoryMessage: () => false,

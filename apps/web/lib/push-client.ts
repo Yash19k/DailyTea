@@ -7,7 +7,7 @@ import { identityHeaders } from './device';
  * unsubscribe and this device's notification choices. Browser only.
  */
 
-const PREFS_KEY = 'techpulse.push-prefs';
+const PREFS_KEY = 'dailytea.push-prefs';
 
 export function pushSupported(): boolean {
   return (

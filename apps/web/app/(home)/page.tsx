@@ -12,7 +12,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const [page, top5] = await Promise.all([getFeed(filters), getTop5()]);
   return (
     <>
-      <h1 className="sr-only">TechPulse: today’s AI and tech news</h1>
+      <h1 className="sr-only">DailyTea: today’s AI and tech news</h1>
       <Top5Strip top5={top5} />
       <section id="feed" aria-labelledby="feed-title" className="mt-6">
         <h2 id="feed-title" className="sr-only">

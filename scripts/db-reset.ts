@@ -1,5 +1,5 @@
 /**
- * `pnpm db:reset` — drops every TechPulse table in the LOCAL database and re-applies
+ * `pnpm db:reset` — drops every DailyTea table in the LOCAL database and re-applies
  * migrations. Refuses to run against anything that isn't localhost.
  */
 import './_env';

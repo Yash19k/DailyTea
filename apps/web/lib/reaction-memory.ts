@@ -6,7 +6,7 @@ import { isReactionEmoji, type ReactionEmoji } from '@dailytea/core/shared';
  * with it. Browser only.
  */
 
-const KEY = 'techpulse.reactions';
+const KEY = 'dailytea.reactions';
 const MAX_STORIES = 300;
 
 function read(): Record<string, ReactionEmoji[]> {

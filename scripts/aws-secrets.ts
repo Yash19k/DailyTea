@@ -103,7 +103,7 @@ export function ensureDbPassword(): Promise<'created' | 'exists'> {
     DB_PASSWORD_PARAMETER,
     make,
     'SecureString',
-    'TechPulse RDS master password',
+    'DailyTea RDS master password',
   );
 }
 
@@ -113,7 +113,7 @@ export function ensureOriginSecret(): Promise<'created' | 'exists'> {
     ORIGIN_SECRET_PARAMETER,
     token,
     'String',
-    'TechPulse CloudFront origin secret',
+    'DailyTea CloudFront origin secret',
   );
 }
 

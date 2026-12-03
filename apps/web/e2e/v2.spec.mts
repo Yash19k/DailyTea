@@ -47,7 +47,7 @@ test("the digest page sends today's Top 5 in one tap", async ({ page, isMobile }
   const text = await sentMessage(page, isMobile);
   const lines = text.split('\n');
   expect(lines[0]).toMatch(/\/digest\/\d{4}-\d{2}-\d{2}$/);
-  expect(lines[1]).toMatch(/^☀️ \*TechPulse · Top 5 for /);
+  expect(lines[1]).toMatch(/^☀️ \*DailyTea · Top 5 for /);
   expect(text).toContain(
     `*1. ${E2E_STORIES.dots}*\n${E2E_HOOKS.dots}\nhttps://techcrunch.com/e2e/`,
   );
@@ -87,7 +87,7 @@ test('the quiz checks each answer, then shows the score and the leaderboard', as
 
   await page.locator('[data-action="share-score"]').click();
   expect(await sentMessage(page, isMobile)).toMatch(
-    /^I got 2\/3 on this week's TechPulse quiz 🧠 http:\/\/localhost:\d+\/quiz/,
+    /^I got 2\/3 on this week's DailyTea quiz 🧠 http:\/\/localhost:\d+\/quiz/,
   );
 
   // One attempt per device: a reload shows the result, not question 1.
@@ -134,7 +134,7 @@ test('the PWA manifest, icons and service worker are served', async ({ request }
   const manifest = await request.get('/manifest.webmanifest');
   expect(manifest.ok()).toBe(true);
   const m = (await manifest.json()) as { name: string; display: string; icons: { src: string }[] };
-  expect(m.name).toContain('TechPulse');
+  expect(m.name).toContain('DailyTea');
   expect(m.display).toBe('standalone');
   for (const icon of m.icons) {
     const res = await request.get(icon.src);

@@ -1,5 +1,5 @@
 /**
- * The TechPulse API, as the bot uses it (Authorization: Bearer BOT_TOKEN):
+ * The DailyTea API, as the bot uses it (Authorization: Bearer BOT_TOKEN):
  *   GET  /api/digest/today?format=whatsapp   today's digest text (stored on first read)
  *   POST /api/digest/{date}/posted           {via: 'bot'}: idempotent
  *   GET  /api/bot/breaking                   a fresh breaking alert to post, or null
@@ -52,7 +52,7 @@ export class SiteApi {
   constructor(opts: { siteUrl: string; token: string; version: string; fetch?: typeof fetch }) {
     this.#base = opts.siteUrl.replace(/\/+$/, '');
     this.#token = opts.token;
-    this.#userAgent = `TechPulseBot/${opts.version} (WhatsApp digest bot)`;
+    this.#userAgent = `DailyTeaBot/${opts.version} (WhatsApp digest bot)`;
     this.#fetch = opts.fetch ?? fetch;
   }
 

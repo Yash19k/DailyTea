@@ -23,17 +23,17 @@ const headersOf = (init: RequestInit) => new Headers(init.headers);
 describe('SiteApi', () => {
   it("reads today's digest with the bot token and an honest user agent", async () => {
     const { api, calls } = fakeFetch(
-      () => new Response('☀️ *TechPulse*', { headers: { 'X-Digest-Date': '2026-12-03' } }),
+      () => new Response('☀️ *DailyTea*', { headers: { 'X-Digest-Date': '2026-12-03' } }),
     );
     expect(await api.todayDigest()).toEqual({
       date: '2026-12-03',
-      text: '☀️ *TechPulse*',
+      text: '☀️ *DailyTea*',
       postedAt: null,
     });
     expect(calls[0]!.url).toBe('https://tp.example/api/digest/today?format=whatsapp');
     const headers = headersOf(calls[0]!.init);
     expect(headers.get('authorization')).toBe(`Bearer ${TOKEN}`);
-    expect(headers.get('user-agent')).toMatch(/^TechPulseBot\/0\.1\.0 /);
+    expect(headers.get('user-agent')).toMatch(/^DailyTeaBot\/0\.1\.0 /);
   });
 
   it('passes on when the digest was posted, and reads 404 as "no digest yet"', async () => {

@@ -1,4 +1,4 @@
-# TechPulse
+# DailyTea
 
 An AI & tech news radar for a WhatsApp group of CS students. Every 20 minutes it pulls the latest AI and tech news from 38 sources and merges duplicate coverage into one story. It ranks stories by how hot they are (and says why) and summarizes any story on demand. Each day it picks the 5 best stories to share, and posting one to the group takes one tap.
 
@@ -15,7 +15,7 @@ More screenshots: [story](docs/screenshots/story.png) · [daily digest](docs/scr
 - [The site](#the-site)
 - [Deploying to AWS](#deploying-to-aws)
 - [Costs](#costs)
-- [Operating TechPulse](#operating-techpulse)
+- [Operating DailyTea](#operating-dailytea)
 - [Tests](#tests)
 - [Optional WhatsApp bot](#optional-whatsapp-bot)
 
@@ -58,7 +58,7 @@ Every setting is an environment variable, checked at startup by [`packages/core/
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`  | web push (`pnpm gen:vapid --write`)                                                     | push off                                        |
 | `DIGEST_TIME`                            | when the daily digest is built and pushed, IST                                          | `08:30`                                         |
 | `BREAKING_THRESHOLD`                     | the hot-meter percentile a breaking alert needs                                         | 97                                              |
-| `SHARE_LINK_TARGET`                      | shared links open the `original` article or the TechPulse `story` page                  | `original`                                      |
+| `SHARE_LINK_TARGET`                      | shared links open the `original` article or the DailyTea `story` page                   | `original`                                      |
 | `CLUSTER_HIGH`, `CLUSTER_LOW`            | similarity thresholds for merging coverage (tuned for `gemini-embedding-2`)             | 0.92, 0.86                                      |
 
 Without an LLM key everything still runs on fallbacks:
@@ -82,7 +82,7 @@ The diagram in [docs/architecture.md](docs/architecture.md) shows which AWS piec
 
 ### Sources
 
-All sources live in [`packages/core/sources/sources.config.ts`](packages/core/sources/sources.config.ts) as data. `pnpm seed` inserts new ones. After that the database (and `/admin`) owns weights, cadence and on/off. TechPulse identifies itself as `TechPulseBot/1.0 (+SITE_URL/about)` and sends conditional requests. It honours robots.txt for crawled pages, and it switches off sources that keep failing rather than working around blocks. Bluesky needs `BLUESKY_HANDLE` and `BLUESKY_APP_PASSWORD`; without them, that source is skipped.
+All sources live in [`packages/core/sources/sources.config.ts`](packages/core/sources/sources.config.ts) as data. `pnpm seed` inserts new ones. After that the database (and `/admin`) owns weights, cadence and on/off. DailyTea identifies itself as `DailyTeaBot/1.0 (+SITE_URL/about)` and sends conditional requests. It honours robots.txt for crawled pages, and it switches off sources that keep failing rather than working around blocks. Bluesky needs `BLUESKY_HANDLE` and `BLUESKY_APP_PASSWORD`; without them, that source is skipped.
 
 ### Pipeline and AI
 
@@ -128,9 +128,9 @@ The weights were tuned on live data (PLAN.md assumption 37). They are stored in 
 - **`/group`**: the group's picks, which are the stories the most people reacted to (🔥 🤯 👀 🧠) in the last 48 hours, and what the group shared.
 - **`/quiz`**: every Sunday at 10:00 IST, 10 questions from the week's top stories, each checked against a sentence in its source. Each device gets one try, and scores go on a leaderboard by nickname. Past weeks stay open for practice.
 - **`/about`**: how the pipeline and ranking work (with the live weights), the health of every source, and the rules for publishers.
-- **`/admin`**: see [Operating TechPulse](#operating-techpulse).
+- **`/admin`**: see [Operating DailyTea](#operating-dailytea).
 
-There are no accounts. The site asks once for a nickname, which is kept on the device, when someone shares or plays the quiz. TechPulse installs as an app (Add to Home Screen), and the last loaded feed stays readable offline. The bell turns on push notifications for the daily digest and for breaking news, optionally only in chosen categories. On an iPhone, push works only after Add to Home Screen.
+There are no accounts. The site asks once for a nickname, which is kept on the device, when someone shares or plays the quiz. DailyTea installs as an app (Add to Home Screen), and the last loaded feed stays readable offline. The bell turns on push notifications for the daily digest and for breaking news, optionally only in chosen categories. On an iPhone, push works only after Add to Home Screen.
 
 The site shows headlines, outlets, short feed excerpts (≤ 30 words), AI summaries and outlet favicons, and always links to the original article. It never shows article text or publisher images. The JSON API behind it starts at `GET /api/feed`, `/api/story/<id>` and `/api/top5`. Errors look like `{ "error": { "code": "…", "message": "…" } }`.
 
@@ -152,7 +152,7 @@ The site shows headlines, outlets, short feed excerpts (≤ 30 words), AI summar
   - Then the site asks "Posted it to the group?".
   - A "Yes" records the share. The card then shows "Shared by Riya · 2h ago", and the picker leaves the story out for a week.
 
-With `SHARE_LINK_TARGET=story`, shared links point to the TechPulse story page instead of the original article.
+With `SHARE_LINK_TARGET=story`, shared links point to the DailyTea story page instead of the original article.
 
 ## Deploying to AWS
 
@@ -213,7 +213,7 @@ The Lambdas run outside a VPC because they need the internet (feeds, Gemini), an
 - The `techpulse-monthly` budget ($5, measured after credits) alerts at 80 % of actual and 100 % of forecast spend. Once the credits run out, RDS alone is over $5: that alert is the reminder to move the database or raise the budget.
 - LLM spending is capped by `LLM_DAILY_CALL_CAP` and the per-feature caps. On a paid Gemini tier, raise `EMBED_TEXTS_PER_MINUTE`.
 
-## Operating TechPulse
+## Operating DailyTea
 
 ### Is it working?
 
@@ -255,7 +255,7 @@ Set the variables below in `.env.local`, then run `pnpm aws:secrets`, `pnpm depl
 - **OpenAI**: `LLM_PROVIDER=openai`, `OPENAI_API_KEY`, `OPENAI_MODEL_FAST`, `OPENAI_MODEL_SMART`.
 - **Amazon Bedrock**: `LLM_PROVIDER=bedrock` and `BEDROCK_MODEL_ID`. From ap-south-1 that is an inference profile such as `apac.amazon.nova-lite-v1:0`. Bedrock has two extra requirements:
   - The functions' IAM roles need `bedrock:InvokeModel` and `bedrock:InvokeModelWithResponseStream`. The templates don't grant them yet.
-  - The account needs Bedrock quota (Service Quotas → Amazon Bedrock). On the AWS Free plan account TechPulse was built on, the Nova quotas are 0, so Bedrock refused every call ("Too many tokens per day").
+  - The account needs Bedrock quota (Service Quotas → Amazon Bedrock). On the AWS Free plan account DailyTea was built on, the Nova quotas are 0, so Bedrock refused every call ("Too many tokens per day").
 - **`none`**: no AI; everything uses its fallback.
 
 `EMBEDDING_PROVIDER=auto` follows `LLM_PROVIDER`. To keep the current vectors when you switch, set `EMBEDDING_PROVIDER=gemini` and keep `GEMINI_API_KEY`. Vectors from two embedding models can't be compared. After an embedding change, stories already in the 72-hour window stop merging with new coverage until they age out. Check the thresholds for the new model with `pnpm calibrate:clusters` first.

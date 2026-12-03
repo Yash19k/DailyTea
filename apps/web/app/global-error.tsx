@@ -24,7 +24,7 @@ export default function GlobalError({
         }}
       >
         <div role="alert" style={{ maxWidth: 420, padding: 24, textAlign: 'center' }}>
-          <h1 style={{ margin: 0, fontSize: 20 }}>TechPulse couldn’t load</h1>
+          <h1 style={{ margin: 0, fontSize: 20 }}>DailyTea couldn’t load</h1>
           <p style={{ margin: '8px 0 20px', color: '#a0a0ab', fontSize: 14, lineHeight: 1.5 }}>
             Something went wrong on our side. Try again in a few seconds.
           </p>

@@ -1,14 +1,14 @@
-# OPTIONAL TechPulse WhatsApp bot. Read README.md (the warning) before turning it on.
+# OPTIONAL DailyTea WhatsApp bot. Read README.md (the warning) before turning it on.
 #   docker compose run --rm wa-bot groups   link the phone (QR) and list group ids
 #   docker compose up -d                    run it (does nothing until ENABLE_WA_BOT=true)
 #   docker compose logs -f wa-bot           its log (QR codes appear here too)
-name: techpulse-wa-bot # fixed project name: the same volumes from any folder
+name: dailytea-wa-bot # fixed project name: the same volumes from any folder
 
 services:
   wa-bot:
     build: .
-    image: techpulse-wa-bot
-    container_name: techpulse-wa-bot
+    image: dailytea-wa-bot
+    container_name: dailytea-wa-bot
     restart: unless-stopped
     init: true # forwards `docker compose down`'s SIGTERM to Node
     env_file:

@@ -48,7 +48,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     alternates: { canonical: `/digest/${d.date}` },
     openGraph: {
       type: 'article',
-      title: `TechPulse · ${title}`,
+      title: `DailyTea · ${title}`,
       description,
       url: `/digest/${d.date}`,
     },

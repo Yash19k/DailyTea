@@ -1,6 +1,6 @@
-# TechPulse architecture
+# DailyTea architecture
 
-TechPulse is one Postgres database with two kinds of code around it:
+DailyTea is one Postgres database with two kinds of code around it:
 
 - **Scheduled jobs** fill and rank the database.
 - **The website** reads from it.
@@ -74,7 +74,7 @@ flowchart LR
 
 1. **Ingest.** Every 20 minutes (hourly at night), `ingest-dispatch` puts one message per due
    source on the ingest queue. `ingest-worker` fetches the source through `util/http.ts`: an
-   honest `TechPulseBot` user agent, conditional requests and per-host limits. New articles go
+   honest `DailyTeaBot` user agent, conditional requests and per-host limits. New articles go
    to the database and onto the process queue.
 2. **Process.** `process-worker` reads the article page for internal use only (it is never
    served), embeds the headline and excerpt, and either joins an existing story (similarity

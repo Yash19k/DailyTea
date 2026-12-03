@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >-
-  TechPulse jobs (SPEC 13.1): ingest dispatch + queue workers, scheduled pipeline jobs,
+  DailyTea jobs (SPEC 13.1): ingest dispatch + queue workers, scheduled pipeline jobs,
   DLQs and alarms. Build with `pnpm --filter @dailytea/jobs build`, deploy with
   `pnpm deploy:jobs`. Needs the techpulse-base stack (alerts topic) first.
 
@@ -89,7 +89,7 @@ Resources:
   ReadParametersPolicy:
     Type: AWS::IAM::ManagedPolicy
     Properties:
-      Description: Read TechPulse runtime configuration from SSM Parameter Store
+      Description: Read DailyTea runtime configuration from SSM Parameter Store
       PolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -508,7 +508,7 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: techpulse-jobs-errors
-      AlarmDescription: A TechPulse job function failed more than 5 times in an hour.
+      AlarmDescription: A DailyTea job function failed more than 5 times in an hour.
       ComparisonOperator: GreaterThanThreshold
       Threshold: 5
       EvaluationPeriods: 1
@@ -615,7 +615,7 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: techpulse-feature-errors
-      AlarmDescription: A TechPulse digest, trends, quiz or admin-run invocation failed.
+      AlarmDescription: A DailyTea digest, trends, quiz or admin-run invocation failed.
       ComparisonOperator: GreaterThanThreshold
       Threshold: 0
       EvaluationPeriods: 1
@@ -676,7 +676,7 @@ Resources:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: techpulse-dead-letters
-      AlarmDescription: Messages reached a TechPulse dead-letter queue (they failed 3 times).
+      AlarmDescription: Messages reached a DailyTea dead-letter queue (they failed 3 times).
       ComparisonOperator: GreaterThanThreshold
       Threshold: 0
       EvaluationPeriods: 1

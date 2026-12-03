@@ -161,4 +161,4 @@ export function requireEnv<K extends RequiredKeys>(key: K): NonNullable<Env[K]> 
   return value as NonNullable<Env[K]>;
 }
 
-export const userAgent = (): string => `TechPulseBot/1.0 (+${getEnv().SITE_URL}/about)`;
+export const userAgent = (): string => `DailyTeaBot/1.0 (+${getEnv().SITE_URL}/about)`;

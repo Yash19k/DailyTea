@@ -2,7 +2,7 @@
   "name": "@dailytea/wa-bot",
   "version": "0.1.0",
   "private": true,
-  "description": "OPTIONAL WhatsApp bot that posts TechPulse's daily digest to one group (off by default; read README.md first).",
+  "description": "OPTIONAL WhatsApp bot that posts DailyTea's daily digest to one group (off by default; read README.md first).",
   "type": "module",
   "engines": {
     "node": ">=24"

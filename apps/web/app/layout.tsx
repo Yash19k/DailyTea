@@ -24,11 +24,11 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.SITE_URL || 'http://localhost:3000'),
-  title: { default: 'TechPulse · AI & tech news radar', template: '%s · TechPulse' },
+  title: { default: 'DailyTea · AI & tech news radar', template: '%s · DailyTea' },
   description:
     'The AI and tech stories worth sharing today: duplicates merged, ranked by how hot they are, with the reasons shown.',
-  applicationName: 'TechPulse',
-  openGraph: { siteName: 'TechPulse', type: 'website' },
+  applicationName: 'DailyTea',
+  openGraph: { siteName: 'DailyTea', type: 'website' },
 };
 
 export const viewport: Viewport = {

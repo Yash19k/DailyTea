@@ -26,7 +26,7 @@ export function middleware(req: NextRequest) {
     return NextResponse.next();
   }
   return NextResponse.json(
-    { error: { code: 'forbidden', message: 'Open TechPulse through its public address.' } },
+    { error: { code: 'forbidden', message: 'Open DailyTea through its public address.' } },
     { status: 403 },
   );
 }

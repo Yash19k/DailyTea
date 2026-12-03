@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils';
 export const metadata: Metadata = {
   title: 'About',
   description:
-    'How TechPulse collects, merges and ranks AI and tech news, and the live health of every source.',
+    'How DailyTea collects, merges and ranks AI and tech news, and the live health of every source.',
 };
 
 const STATUS_LABEL: Record<SourceHealthStatus, string> = {
@@ -55,9 +55,9 @@ export default async function AboutPage() {
 
   return (
     <div className="mx-auto mt-6 max-w-3xl">
-      <h1 className="text-2xl font-semibold">About TechPulse</h1>
+      <h1 className="text-2xl font-semibold">About DailyTea</h1>
       <p className="mt-2 text-muted">
-        TechPulse watches {active.length} sources for AI and tech news, merges the same story from
+        DailyTea watches {active.length} sources for AI and tech news, merges the same story from
         different outlets into one card, ranks what’s hot and says why, and makes the best of it
         easy to share with our WhatsApp group.
       </p>
@@ -150,7 +150,7 @@ hot = max(0, raw) × topic × promo / (age_hours + 2)^${weights.gravity}`}
         </ul>
       </Section>
 
-      <Section id="publishers" title="For publishers: TechPulseBot">
+      <Section id="publishers" title="For publishers: DailyTeaBot">
         <p>
           Our fetcher identifies itself as{' '}
           <code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs break-all">
@@ -165,8 +165,7 @@ hot = max(0, raw) × topic × promo / (age_hours + 2)^${weights.gravity}`}
           </li>
           <li>
             Pages we crawl (listing pages, and article text used privately to write summaries)
-            follow robots.txt, which we re-read daily. Disallow <code>TechPulseBot</code> to opt
-            out.
+            follow robots.txt, which we re-read daily. Disallow <code>DailyTeaBot</code> to opt out.
           </li>
           <li>
             We show only your headline, your outlet name, an excerpt of at most 30 words from your

@@ -1,7 +1,8 @@
 import { ImageResponse } from 'next/og';
+import { BrandMark } from './brand';
 
 /**
- * The pulse mark of app/icon.svg as a PNG of any size (app icons, push notifications,
+ * The cup mark of app/icon.svg as a PNG of any size (app icons, push notifications,
  * Apple touch icon). Maskable icons keep the mark inside the 80 % safe zone.
  */
 export function iconImage(size: number, maskable: boolean): ImageResponse {
@@ -18,16 +19,7 @@ export function iconImage(size: number, maskable: boolean): ImageResponse {
         borderRadius: maskable ? 0 : Math.round(size * 0.22),
       }}
     >
-      <svg width={mark} height={mark} viewBox="0 0 32 32">
-        <path
-          d="M5 17h5l3-8 6 15 3-7h5"
-          fill="none"
-          stroke="#ff7a1a"
-          strokeWidth={3}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <BrandMark size={mark} stroke="#ff7a1a" />
     </div>,
     {
       width: size,

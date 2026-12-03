@@ -23,7 +23,7 @@ interface DbState {
 }
 
 // Survives Next.js dev hot reloads, so we don't leak a pool per reload.
-const holder = globalThis as unknown as { __techpulseDb?: DbState };
+const holder = globalThis as unknown as { __dailyteaDb?: DbState };
 
 export function resolveDriver(url: string, preference: 'auto' | 'pg' | 'neon'): 'pg' | 'neon' {
   if (preference !== 'auto') return preference;
@@ -61,7 +61,7 @@ export function connectionOptions(url: string): {
 }
 
 export function getDb(): Db {
-  if (holder.__techpulseDb) return holder.__techpulseDb.db;
+  if (holder.__dailyteaDb) return holder.__dailyteaDb.db;
   const env = getEnv();
   const url = env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL is not set (see .env.example)');
@@ -84,18 +84,18 @@ export function getDb(): Db {
     pool.on('error', (err) => log.warn({ err }, 'idle pg client error'));
     state = { pool, driver, db: drizzlePg({ client: pool, schema }) };
   }
-  holder.__techpulseDb = state;
+  holder.__dailyteaDb = state;
   return state.db;
 }
 
 export function dbDriver(): 'pg' | 'neon' | undefined {
-  return holder.__techpulseDb?.driver;
+  return holder.__dailyteaDb?.driver;
 }
 
 /** Ends the pool (scripts, tests). Safe to call when no pool exists. */
 export async function closeDb(): Promise<void> {
-  const state = holder.__techpulseDb;
+  const state = holder.__dailyteaDb;
   if (!state) return;
-  holder.__techpulseDb = undefined;
+  holder.__dailyteaDb = undefined;
   await state.pool.end();
 }

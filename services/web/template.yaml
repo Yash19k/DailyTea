@@ -1,7 +1,7 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >-
-  TechPulse website: Next.js (standalone) on AWS Lambda with Lambda Web Adapter and a
+  DailyTea website: Next.js (standalone) on AWS Lambda with Lambda Web Adapter and a
   streaming function URL, optionally behind CloudFront (EnableCdn). Deploy with
   `pnpm deploy:web`.
 
@@ -48,7 +48,7 @@ Resources:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: techpulse-web
-      Description: TechPulse website (Next.js standalone behind Lambda Web Adapter)
+      Description: DailyTea website (Next.js standalone behind Lambda Web Adapter)
       CodeUri: dist/
       Handler: run.sh
       Runtime: nodejs26.x
@@ -149,7 +149,7 @@ Resources:
     Condition: UseCdn
     Properties:
       DistributionConfig:
-        Comment: TechPulse
+        Comment: DailyTea
         Enabled: true
         HttpVersion: http2and3
         IPV6Enabled: true

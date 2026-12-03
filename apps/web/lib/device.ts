@@ -14,10 +14,10 @@ import {
  * Browser only: call from event handlers and effects.
  */
 
-const DEVICE_KEY = 'techpulse.device';
-const NICKNAME_KEY = 'techpulse.nickname';
+const DEVICE_KEY = 'dailytea.device';
+const NICKNAME_KEY = 'dailytea.nickname';
 /** "Skip" in the nickname sheet: share anonymously and don't ask again on this device. */
-const NICKNAME_SKIPPED_KEY = 'techpulse.nickname-skipped';
+const NICKNAME_SKIPPED_KEY = 'dailytea.nickname-skipped';
 const MAX_AGE_SEC = 400 * 24 * 3600; // browsers cap cookie lifetimes at 400 days
 
 function stored(key: string): string | null {

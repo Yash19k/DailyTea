@@ -9,7 +9,7 @@ import { httpRequest } from './http';
  * everything is disallowed (re-checked sooner). Cached per origin for 24 h.
  */
 
-export const ROBOTS_AGENT = 'TechPulseBot';
+export const ROBOTS_AGENT = 'DailyTeaBot';
 const TTL_MS = 24 * 3_600_000;
 const ERROR_TTL_MS = 3_600_000;
 
