@@ -20,7 +20,8 @@ export default async function GroupPage({
   searchParams: Promise<{ before?: string | string[] }>;
 }) {
   const raw = (await searchParams).before;
-  const before = typeof raw === 'string' && !Number.isNaN(Date.parse(raw)) ? new Date(raw) : undefined;
+  const before =
+    typeof raw === 'string' && !Number.isNaN(Date.parse(raw)) ? new Date(raw) : undefined;
   const [picks, history] = await Promise.all([
     before ? Promise.resolve([]) : groupPicks({ limit: 10 }),
     shareHistory({ limit: HISTORY_PAGE, ...(before ? { before } : {}) }),
@@ -44,8 +45,8 @@ export default async function GroupPage({
           </h2>
           {picks.length === 0 ? (
             <p className="mt-3 rounded-lg border border-dashed border-border p-5 text-sm text-muted">
-              No reactions in the last two days. React to a story with 🔥 🤯 👀 or 🧠 and it
-              shows up here.
+              No reactions in the last two days. React to a story with 🔥 🤯 👀 or 🧠 and it shows
+              up here.
             </p>
           ) : (
             <ol className="mt-3 space-y-3">
@@ -86,11 +87,16 @@ export default async function GroupPage({
                   )}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <Link href={storyPath(h.clusterId)} className="text-sm font-medium hover:underline">
+                  <Link
+                    href={storyPath(h.clusterId)}
+                    className="text-sm font-medium hover:underline"
+                  >
                     {h.title}
                   </Link>
                   <p className="mt-0.5 text-xs text-muted">
-                    {h.channel === 'bot' ? 'Posted by the bot' : `Shared by ${h.nickname ?? 'someone'}`}
+                    {h.channel === 'bot'
+                      ? 'Posted by the bot'
+                      : `Shared by ${h.nickname ?? 'someone'}`}
                     {h.channel === 'copy' ? ' (copied)' : ''} · <TimeAgo iso={h.at} />
                   </p>
                 </div>

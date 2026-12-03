@@ -26,7 +26,8 @@ async function seedStory() {
     article: {
       outlet: 'The Verge',
       contentStatus: 'ok',
-      contentText: 'Google released Gemini 4 today. It supports a 2 million token context window. Pricing starts at $2 per million tokens.',
+      contentText:
+        'Google released Gemini 4 today. It supports a 2 million token context window. Pricing starts at $2 per million tokens.',
     },
   });
   await addArticle(source, {
@@ -35,16 +36,21 @@ async function seedStory() {
     outlet: 'TechCrunch',
     outletDomain: 'techcrunch.com',
   });
-  await getDb().insert(summaries).values({
-    clusterId: story.id,
-    mode: 'tldr',
-    contentVersion: 1,
-    model: 'mock-fast',
-    content: {
-      basis: 'articles',
-      data: { bullets: ['Gemini 4 is out', 'It reads 2M tokens at once'], bottomLine: 'Big context.' },
-    },
-  });
+  await getDb()
+    .insert(summaries)
+    .values({
+      clusterId: story.id,
+      mode: 'tldr',
+      contentVersion: 1,
+      model: 'mock-fast',
+      content: {
+        basis: 'articles',
+        data: {
+          bullets: ['Gemini 4 is out', 'It reads 2M tokens at once'],
+          bottomLine: 'Big context.',
+        },
+      },
+    });
   return story;
 }
 
@@ -65,7 +71,19 @@ describe('chatRequestSchema', () => {
     expect(chatRequestSchema.safeParse({ messages: [q('What is new?')] }).success).toBe(true);
     expect(chatRequestSchema.safeParse({ messages: [q('Hi'), a('Hello')] }).success).toBe(false);
     expect(chatRequestSchema.safeParse({ messages: [q('x'.repeat(501))] }).success).toBe(false);
-    const six = [q('1'), a('1'), q('2'), a('2'), q('3'), a('3'), q('4'), a('4'), q('5'), a('5'), q('6')];
+    const six = [
+      q('1'),
+      a('1'),
+      q('2'),
+      a('2'),
+      q('3'),
+      a('3'),
+      q('4'),
+      a('4'),
+      q('5'),
+      a('5'),
+      q('6'),
+    ];
     expect(chatRequestSchema.safeParse({ messages: six }).success).toBe(true);
     expect(chatRequestSchema.safeParse({ messages: [...six, a('6'), q('7')] }).success).toBe(false);
   });
@@ -104,6 +122,8 @@ describe('answerChat', () => {
   });
 
   it('rejects unknown stories before streaming', async () => {
-    await expect(loadChatContext('00000000-0000-4000-8000-000000000042')).rejects.toBeInstanceOf(NotFoundError);
+    await expect(loadChatContext('00000000-0000-4000-8000-000000000042')).rejects.toBeInstanceOf(
+      NotFoundError,
+    );
   });
 });

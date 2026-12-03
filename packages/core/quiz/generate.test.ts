@@ -11,7 +11,12 @@ import {
 
 const WEEK = '2026-11-30';
 
-const story = (title: string, text: string, entities: string[] = [], id = title): QuizCandidate => ({
+const story = (
+  title: string,
+  text: string,
+  entities: string[] = [],
+  id = title,
+): QuizCandidate => ({
   clusterId: id,
   title,
   outlet: 'Wire',
@@ -78,17 +83,43 @@ describe('checkQuizReply', () => {
       questions: [
         q(1, 0, 'The model reads up to 2 million tokens at once.'),
         q(1, 1, 'It costs $2 per million input tokens.', ['$5', '$2', '$10', 'Free']),
-        q(2, 2, 'Bengaluru-based Soket AI raised $27 million in a Series A round led by Peak XV.', ['Sequoia', 'Accel', 'Peak XV', 'Nexus']),
-        q(2, 0, 'Soket AI was founded in 2019 by two IIT graduates.', ['2019', '2020', '2021', '2018']),
-        { ...q(1, 0, 'The model reads up to 2 million tokens at once.'), options: [
-          { text: 'A', correct: true }, { text: 'B', correct: true }, { text: 'C', correct: false }, { text: 'D', correct: false }] },
-        q(1, 0, 'The model reads up to 2 million tokens at once.', ['2 million', '2 Million', 'x', 'y']),
+        q(2, 2, 'Bengaluru-based Soket AI raised $27 million in a Series A round led by Peak XV.', [
+          'Sequoia',
+          'Accel',
+          'Peak XV',
+          'Nexus',
+        ]),
+        q(2, 0, 'Soket AI was founded in 2019 by two IIT graduates.', [
+          '2019',
+          '2020',
+          '2021',
+          '2018',
+        ]),
+        {
+          ...q(1, 0, 'The model reads up to 2 million tokens at once.'),
+          options: [
+            { text: 'A', correct: true },
+            { text: 'B', correct: true },
+            { text: 'C', correct: false },
+            { text: 'D', correct: false },
+          ],
+        },
+        q(1, 0, 'The model reads up to 2 million tokens at once.', [
+          '2 million',
+          '2 Million',
+          'x',
+          'y',
+        ]),
         q(3, 0, 'Whatever.'),
       ],
     };
     const { questions, dropped } = checkQuizReply(reply, stories, WEEK);
     // Story 1, story 2, then story 1's second question.
-    expect(questions.map((x) => x.clusterId)).toEqual([stories[0]!.clusterId, stories[1]!.clusterId, stories[0]!.clusterId]);
+    expect(questions.map((x) => x.clusterId)).toEqual([
+      stories[0]!.clusterId,
+      stories[1]!.clusterId,
+      stories[0]!.clusterId,
+    ]);
     for (const x of questions) {
       expect(x.options).toHaveLength(4);
       expect(x.correctIndex).toBeGreaterThanOrEqual(0);
@@ -108,12 +139,16 @@ describe('clozeQuestions', () => {
     const many = [
       ...stories,
       story('Nvidia unveils Rubin chips', 'Nvidia unveiled Rubin.', ['Nvidia', 'Rubin']),
-      story('Anthropic publishes an encryption paper', 'Anthropic published a paper.', ['Anthropic']),
+      story('Anthropic publishes an encryption paper', 'Anthropic published a paper.', [
+        'Anthropic',
+      ]),
     ];
     const out = clozeQuestions(many, WEEK, 10);
     expect(out.length).toBe(4);
     const first = out[0]!;
-    expect(first.question).toBe('Fill in the blank from this week\'s headline: “_____ ships with a 2M token context”');
+    expect(first.question).toBe(
+      "Fill in the blank from this week's headline: “_____ ships with a 2M token context”",
+    );
     expect(first.options[first.correctIndex]).toBe('Gemini 4');
     expect(new Set(first.options).size).toBe(4);
     expect(first.supportingSentence).toBe('Gemini 4 ships with a 2M token context');

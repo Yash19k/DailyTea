@@ -97,7 +97,26 @@ export function isSupported(sentence: string, source: string): boolean {
   return need.length > 0 && need.filter((g) => have.has(g)).length / need.length >= 0.85;
 }
 
-const STOP = new Set(['the', 'a', 'an', 'of', 'to', 'in', 'on', 'for', 'and', 'or', 'by', 'with', 'its', 'it', 'is', 'was', 'at', 'as']);
+const STOP = new Set([
+  'the',
+  'a',
+  'an',
+  'of',
+  'to',
+  'in',
+  'on',
+  'for',
+  'and',
+  'or',
+  'by',
+  'with',
+  'its',
+  'it',
+  'is',
+  'was',
+  'at',
+  'as',
+]);
 
 /** At least one meaningful word (or number) of the answer is in the supporting sentence. */
 export function answerInSentence(answer: string, sentence: string): boolean {
@@ -129,7 +148,12 @@ export function seededShuffle<T>(items: readonly T[], seed: string): T[] {
 }
 
 function toQuestion(
-  q: { question: string; options: Array<{ text: string; correct: boolean }>; explanation: string; supportingSentence: string },
+  q: {
+    question: string;
+    options: Array<{ text: string; correct: boolean }>;
+    explanation: string;
+    supportingSentence: string;
+  },
   story: QuizCandidate,
   seed: string,
 ): QuizQuestion {
@@ -165,9 +189,11 @@ export function checkQuizReply(
     if (!story) return drop('unknown story');
     const correct = raw.options.filter((o) => o.correct);
     if (correct.length !== 1) return drop(`${correct.length} options marked correct`);
-    if (new Set(raw.options.map((o) => words(o.text).join(' '))).size !== 4) return drop('duplicate options');
+    if (new Set(raw.options.map((o) => words(o.text).join(' '))).size !== 4)
+      return drop('duplicate options');
     const source = `${story.title}\n${story.text}`;
-    if (!isSupported(raw.supporting_sentence, source)) return drop('supporting sentence not in the story');
+    if (!isSupported(raw.supporting_sentence, source))
+      return drop('supporting sentence not in the story');
     if (!answerInSentence(correct[0]!.text, raw.supporting_sentence)) {
       return drop('the answer is not in its supporting sentence');
     }
@@ -227,7 +253,11 @@ export function clozeQuestions(
     const answer = [...s.entities]
       .map((e) => e.trim())
       .sort((a, b) => b.length - a.length)
-      .find((e) => e.length >= 2 && new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(e)}($|[^\\p{L}\\p{N}])`, 'iu').test(s.title));
+      .find(
+        (e) =>
+          e.length >= 2 &&
+          new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(e)}($|[^\\p{L}\\p{N}])`, 'iu').test(s.title),
+      );
     if (!answer) continue;
     const title = s.title.toLowerCase();
     const distractors = seededShuffle(
@@ -242,7 +272,10 @@ export function clozeQuestions(
       toQuestion(
         {
           question: `Fill in the blank from this week's headline: “${blanked}”`,
-          options: [{ text: answer, correct: true }, ...distractors.map((text) => ({ text, correct: false }))],
+          options: [
+            { text: answer, correct: true },
+            ...distractors.map((text) => ({ text, correct: false })),
+          ],
           explanation: `The headline: “${s.title}”`,
           supportingSentence: s.title,
         },
@@ -262,11 +295,17 @@ export async function saveQuiz(
   model: string | null,
 ): Promise<{ id: number; replaced: boolean }> {
   return getDb().transaction(async (tx) => {
-    const [existing] = await tx.select({ id: quizzes.id }).from(quizzes).where(eq(quizzes.weekStart, weekStart));
+    const [existing] = await tx
+      .select({ id: quizzes.id })
+      .from(quizzes)
+      .where(eq(quizzes.weekStart, weekStart));
     const [row] = await tx
       .insert(quizzes)
       .values({ weekStart, questions, model })
-      .onConflictDoUpdate({ target: quizzes.weekStart, set: { questions, model, createdAt: new Date() } })
+      .onConflictDoUpdate({
+        target: quizzes.weekStart,
+        set: { questions, model, createdAt: new Date() },
+      })
       .returning({ id: quizzes.id });
     // Answers to replaced questions mean nothing: the leaderboard starts over.
     if (existing) await tx.delete(quizAttempts).where(eq(quizAttempts.quizId, row!.id));
@@ -292,7 +331,15 @@ export async function runQuiz(opts: { now?: Date; force?: boolean } = {}): Promi
   const now = opts.now ?? new Date();
   const weekStart = weekStartOf(now);
   const log = getLogger('quiz');
-  const base = { weekStart, candidates: 0, questions: 0, fromModel: 0, fallback: 0, dropped: 0, model: null };
+  const base = {
+    weekStart,
+    candidates: 0,
+    questions: 0,
+    fromModel: 0,
+    fallback: 0,
+    dropped: 0,
+    model: null,
+  };
 
   const [existing] = await getDb()
     .select({ id: quizzes.id, questions: quizzes.questions })
@@ -346,7 +393,8 @@ export async function runQuiz(opts: { now?: Date; force?: boolean } = {}): Promi
     model,
     ...(llmError ? { llmError } : {}),
   };
-  if (questions.length < QUIZ_MIN_QUESTIONS) return { ...result, skipped: 'too few questions passed the checks' };
+  if (questions.length < QUIZ_MIN_QUESTIONS)
+    return { ...result, skipped: 'too few questions passed the checks' };
   const saved = await saveQuiz(weekStart, questions, model);
   return { ...result, replaced: saved.replaced };
 }

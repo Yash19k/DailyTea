@@ -42,7 +42,10 @@ export function createAdminSession(now: number = Date.now()): { value: string; m
   return { value: `${exp}.${sign(key, exp)}`, maxAge: ADMIN_SESSION_DAYS * 86_400 };
 }
 
-export function isAdminSession(value: string | null | undefined, now: number = Date.now()): boolean {
+export function isAdminSession(
+  value: string | null | undefined,
+  now: number = Date.now(),
+): boolean {
   const key = getEnv().ADMIN_TOKEN;
   if (!key || !value) return false;
   const dot = value.indexOf('.');

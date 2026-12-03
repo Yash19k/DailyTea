@@ -25,7 +25,10 @@ export interface ReactionState {
 
 const asDate = (v: Date | string) => (v instanceof Date ? v : new Date(v));
 
-export async function reactionState(clusterId: string, deviceId: string | null): Promise<ReactionState> {
+export async function reactionState(
+  clusterId: string,
+  deviceId: string | null,
+): Promise<ReactionState> {
   const { rows } = await getDb().execute<{ emoji: string; n: number; mine: boolean }>(sql`
     select emoji, count(*)::int as n, bool_or(device_id = ${deviceId ?? ''}) as mine
     from reactions where cluster_id = ${clusterId}::uuid
@@ -67,7 +70,11 @@ export async function setReaction(input: {
 
 /** Who reacted on a story, one row per device, latest first. Device ids never leave here. */
 export async function reactorsOf(clusterId: string, limit = 50): Promise<Reactor[]> {
-  const { rows } = await getDb().execute<{ nickname: string | null; emojis: string[]; at: Date | string }>(sql`
+  const { rows } = await getDb().execute<{
+    nickname: string | null;
+    emojis: string[];
+    at: Date | string;
+  }>(sql`
     select (array_agg(nickname order by created_at desc))[1] as nickname,
            array_agg(emoji order by created_at) as emojis, max(created_at) as at
     from reactions where cluster_id = ${clusterId}::uuid
@@ -115,7 +122,9 @@ export interface ShareRecord {
 }
 
 /** The shared history (SPEC §11.2): what was shared, by whom and when; `before` pages back. */
-export async function shareHistory(opts: { limit?: number; before?: Date } = {}): Promise<ShareRecord[]> {
+export async function shareHistory(
+  opts: { limit?: number; before?: Date } = {},
+): Promise<ShareRecord[]> {
   const before = opts.before ?? new Date('9999-12-31T00:00:00Z');
   const { rows } = await getDb().execute<{
     id: number;
@@ -150,11 +159,12 @@ export async function purgeByNickname(
   if (!name) return { reactions: 0, shares: 0 };
   const db = getDb();
   const reactions = what.reactions
-    ? (await db.execute(sql`delete from reactions where lower(nickname) = lower(${name})`)).rowCount ?? 0
+    ? ((await db.execute(sql`delete from reactions where lower(nickname) = lower(${name})`))
+        .rowCount ?? 0)
     : 0;
   const shares = what.shares
-    ? (await db.execute(sql`delete from shares where lower(nickname) = lower(${name})`)).rowCount ?? 0
+    ? ((await db.execute(sql`delete from shares where lower(nickname) = lower(${name})`))
+        .rowCount ?? 0)
     : 0;
   return { reactions, shares };
 }
-

@@ -68,7 +68,7 @@ Status legend: `[ ]` todo · `[x]` done · `[~]` built but not yet verified live
 
 ## Phase 6 — Summaries, Top 5, sharing
 
-- [~] `llm/bedrock.ts` (Converse), `llm/openai.ts` (Responses API); `LLM_PROVIDER` switch. Built and unit-tested against fake SDK clients; a live check needs AWS or OpenAI credentials (assumption 72)
+- [~] `llm/bedrock.ts` (Converse), `llm/openai.ts` (Responses API); `LLM_PROVIDER` switch. Built and unit-tested against fake SDK clients (assumption 72). Live check on 2026-12-03: this AWS account's Bedrock quotas for Nova Lite and Nova Micro are 0, so Bedrock refused the first call ("Too many tokens per day"). The adapter reported it as a rate limit, which makes the client fall back (assumption 111). OpenAI still needs a key.
 - [x] Summaries: modes tldr/simple/why/terms/whatsapp, prompts, zod, cache-first by `(cluster, mode, content_version)`, extractive fallback, pre-generation; smart model with the fast one as backup (assumptions 62–64); `POST /api/story/[id]/summary`
 - [x] Share picker (§6.3): candidates, batched LLM rubric, `share_score`, constraints, stability, `top_picks` (`pnpm job share-picker`; assumptions 65–67). The strip is now "Picked for the group"
 - [x] `whatsapp/` formatters (story, digest ≤1500 chars, escaping) + snapshot/length tests; wa.me + `navigator.share`
@@ -124,7 +124,12 @@ Confirmed on 2026-12-03 ("complete all the phases dont ask"). The bot ships swit
 
 ## Phase 10 — Hardening & docs
 
-- [ ] Error/empty states sweep, README (setup, env, deploy, costs, ranking, "Operating TechPulse"), `docs/` screenshots + Mermaid architecture
+- [x] Error and empty states sweep: every page against an empty database and a stopped one; 404 pages for missing digests and quizzes, `global-error.tsx`, admin empty states (assumption 108)
+- [x] README rewrite: quick start, configuration, how it works, ranking, the site, deploying to AWS, costs, "Operating TechPulse" (is it working, adding a source, tuning ranking, costs and quotas, switching the LLM provider, when a source breaks), tests, the bot
+- [x] `docs/`: `architecture.md` (one Mermaid diagram, checked with mermaid 11.17.2's parser) and 7 screenshots: home (desktop and phone), story, digest, trends, quiz, admin (assumption 112)
+- [x] Deploy and setup fixes found while writing it: `CONFIG_VERSION` restarts functions after a configuration change (assumption 110), `spawnCommand` (assumption 109), `gen:tokens --write` (assumption 115), the alarm-cost correction (assumption 82), Bedrock's live result (assumption 111)
+- [x] Verify: a fresh clone set up by following the README alone (assumption 113)
+- [x] Gates: `pnpm check` (unit tests: core 273, jobs 5, web 21), `pnpm test:int` (151), `pnpm test:e2e` (40 passed, 4 phone-only skips), `pnpm wa-bot:check` (36); Prettier clean repo-wide. Deployed web and jobs on 2026-12-03 at 12:14 and 12:16 UTC; both builds scanned clean before and after. All 13 functions carry `CONFIG_VERSION=eb8c7c30d1ce`, and every page returns 200 on production. A missing digest or quiz answers 404 with its own page → commit
 
 ---
 
@@ -135,7 +140,7 @@ techpulse/
 ├─ apps/web/                         Next.js App Router site + API route handlers (thin)
 │  ├─ app/                           pages: /, story/[id], digest/{today,[date]}, trends, group, quiz, about, admin
 │  │  └─ api/                        feed, story/[id]/{summary,chat,react,shared}, top5, trends, digest, quiz, push, admin/*
-│  ├─ components/                    StoryCard, Top5, SummaryPanel, ShareButton, NicknameSheet, ui/ (shadcn)
+│  ├─ components/                    story card, Top 5 strip, summary panel, share flow, quiz, admin/ (hand-rolled, no shadcn/ui)
 │  ├─ lib/                           api client, device identity, share helpers, query keys
 │  ├─ e2e/                           Playwright tests (seeded test DB, LLM mocked)
 │  └─ public/                        icons, service worker
@@ -158,7 +163,7 @@ techpulse/
 ├─ infra/base.yaml                   RDS Postgres, artifacts bucket, alerts topic, budget
 ├─ services/wa-bot/                  OPTIONAL Baileys bot (Docker), off by default
 ├─ scripts/                          ingest-once, sources-check, seed, gen-vapid, calibrate-clusters, gen-tokens
-├─ docs/                             screenshots, architecture.md (Mermaid)
+├─ docs/                             architecture.md (Mermaid), screenshots/ (the README's images)
 ├─ docker-compose.yml
 └─ CLAUDE.md  PLAN.md  README.md  SPEC.md  .env.example
 ```
@@ -326,7 +331,7 @@ techpulse/
 79. **Configuration lives in SSM** `/techpulse/prod/*` (29 parameters): `pnpm aws:secrets` copies settings (an allowlist, `ENABLE_WA_BOT` included since Phase 9) and API keys from `.env.local`, generates production-only `ADMIN_TOKEN`, `BOT_TOKEN`, VAPID keys and the origin secret once, and derives `DATABASE_URL` / `SITE_URL` from the stacks. `VAPID_SUBJECT` is the site's /about URL (push services accept an https contact; no personal e-mail). Read a value with `aws ssm get-parameter --name /techpulse/prod/ADMIN_TOKEN --with-decryption --query Parameter.Value --output text`.
 80. **Queues**: one message per source (IngestQueue, batch 1) and per article (ProcessQueue, batch 10, 20 s window). Workers are limited with the event source's `MaximumConcurrency` (3 and 2; reserved concurrency set to the same values) rather than reserved concurrency alone, which throttles SQS pollers and can push messages to the DLQ. `processWorker` stays at 2 because embedding pacing is per process (Gemini free tier: 100 texts/min). Visibility timeouts are 6 × the worker timeout; 3 receives, then the DLQ. The dispatcher re-queues articles still unprocessed after 2 h.
 81. **Schedules** (Asia/Kolkata, staggered so each step sees the previous one's output): ingest at :00/:20/:40 from 07:00 (hourly from 00:00 to 06:59), engagement at :05/:25/:45, classify at :10/:30/:50, rank at :12/:27/:42/:57, share picker hourly at :15 from 08:15 to 23:15, cleanup daily at 03:00. Scheduled functions don't retry failed runs (the next run comes soon); Scheduler retries only failed invocations, for at most 5 minutes.
-82. **Alarms**: a metric-math alarm takes, per hour, the largest error count of any pipeline function (`MAX([e1…e8])`) and alarms above 5 (SPEC §13.1), so it costs one alarm instead of eight. An alarm holds at most 10 metrics, so the Phase 8 functions (digest, trends, quiz, admin-run) have their own, which fires on any error: they run rarely, and a failure means a missing digest or quiz. A third alarm fires when either DLQ holds a message. All go to `techpulse-alerts`.
+82. **Alarms**: a metric-math alarm takes, per hour, the largest error count of any pipeline function (`MAX([e1…e8])`) and alarms above 5 (SPEC §13.1). CloudWatch bills a metric-math alarm per metric in its expression, so this is still 8 alarm metrics, not one alarm (corrected in Phase 10: the three alarms are 14 alarm metrics, 10 of them free, about $0.40/month). An alarm holds at most 10 metrics, so the Phase 8 functions (digest, trends, quiz, admin-run) have their own, which fires on any error: they run rarely, and a failure means a missing digest or quiz. A third alarm fires when either DLQ holds a message. All go to `techpulse-alerts`.
 83. **Retention (cleanup job, daily 03:00)**: article text after 14 days and untouched stories after 60 (SPEC §12; stories that were shared, in a digest or in a quiz stay), job and source runs after 30 days, Top 5 snapshots after 30, trends after 7, entity counts after 45, LLM usage after 180, rate-limit windows after 2. Runs still `running` after an hour are marked failed ("the run timed out or crashed"), so Lambda timeouts show up in the job log.
 84. **Deploy artifacts** go to our own bucket (`techpulse-artifacts-<account>-<region>`, objects expire after 30 days) rather than SAM's shared managed bucket. All stacks and resources are named and tagged `techpulse`.
 85. **Builds run on Windows, functions on Linux arm64**: both bundles are pure JavaScript (no `sharp`: the site doesn't use `next/image`), the jobs bundle is ESM with a `createRequire` banner, and `run.sh` is written with LF line endings at build time. The build scans clean for `.env.local` values (scratch check before each deploy).
@@ -386,3 +391,26 @@ techpulse/
       - Docker: `node:26-slim`, `npm ci --omit=dev --ignore-scripts`, the unprivileged `node` user, a HEALTHCHECK on `/health`, and `init: true`.
       - Compose has a fixed project name (`techpulse-wa-bot`), so the session volume is the same whichever folder you run it from. Inside the container, `environment:` fixes the folders and port 8080; `WA_BOT_HEALTH_PORT` changes only the host port.
       - The bot is its own npm package (`baileys` 7.0.1, `node-cron` 4.6, `pino` 9, `qrcode-terminal`, `zod` 4), outside the pnpm workspace. Peer dependencies are off because Baileys' `sharp` isn't needed for text, so `vite` is listed for Vitest.
+
+### Hardening and docs (Phase 10, 2026-12-03)
+
+108.  **Error and empty states.** Every page was opened against an empty database and against a stopped one. Empty: each page shows an empty state or a 404, and the only console errors are those 404s. Database down: pages show `error.tsx`, `/api/health` answers 503, and the APIs answer 500 `{error: {code: "internal"}}`. Added:
+      - `not-found.tsx` for `/digest/[date]` and `/quiz/[week]`, which link to today's digest and the current quiz;
+      - `global-error.tsx`, which brings its own `<html>` and inline styles because it replaces the root layout;
+      - empty rows in admin's sources table and ranking preview that say which command fills them.
+
+      The error page promises nothing it doesn't do. A render error isn't a Lambda error, so no alarm fires for it.
+
+109.  **Spawning `.cmd` files without DEP0190.** pnpm and sam are `.cmd` files on Windows, so they need a shell, and Node ≥ 24 deprecates an argument array together with `shell: true`. `spawnCommand()` (`scripts/_aws.ts`) builds one quoted command line on Windows and passes the array unchanged elsewhere. `services/web/build.mjs` runs a fixed command line.
+110.  **Configuration changes restart the functions.** The functions read SSM only when a container starts. SAM names each code upload by a hash of the folder's contents, and the jobs bundle is deterministic, so redeploying unchanged code changed nothing: warm containers kept the old values. Both deploys now pass `ConfigVersion`, a hash of the SSM parameters' names and versions (never the values), into every function's environment as `CONFIG_VERSION`. A changed value therefore restarts every function, and an unchanged configuration leaves the stack alone. `pnpm aws:secrets` says to deploy when it changed something.
+111.  **Bedrock stays documented, not wired in.** Live check on 2026-12-03 from ap-south-1 with `apac.amazon.nova-lite-v1:0`: the first call was refused with `ThrottlingException: Too many tokens per day`. Service Quotas shows 0 for the account's Nova Lite and Nova Micro requests and tokens; the daily token quotas can't be adjusted. The templates also don't grant `bedrock:InvokeModel*`: giving every function Bedrock access that the default setup never uses would widen its permissions for nothing. The README's "Switching the LLM provider" lists both requirements.
+112.  **Screenshots** (`docs/screenshots/`): production with its real data on 2026-12-03, in dark mode, 1280 px wide and a 390 px phone at 2×. The quiz comes from a local build, because the production quiz was deleted (assumption 100). Admin was captured after logging in with the production token, which was read from SSM into memory only. The images show public headlines and job logs only: no nicknames, tokens or e-mail.
+113.  **Fresh-clone check** (2026-12-03): HEAD plus the Phase 10 changes, cloned into an empty folder, set up by following the README.
+      - Steps: `pnpm install` (690 packages, 1 min), `cp .env.example .env.local`, `pnpm gen:tokens --write`, `pnpm gen:vapid --write`, `pnpm db:migrate`, `pnpm ingest:once` and `pnpm job share-picker`.
+      - `pnpm dev`: every page answered 200, unknown story and digest ids 404, the admin login worked with the generated token (a wrong one got 401), and `pnpm check` passed.
+      - Three deviations:
+        - `pnpm db:up` can't run beside this machine's own checkout, because compose pins `container_name: techpulse-db`. The clone used a `techpulse_fresh` database in that container instead.
+        - `ingest:once` ran on 6 sources (`--only`), not all 38.
+        - No Gemini key: production shares that key's free-tier quota of 100 embeddings a minute. This also checked the README's keyless fallbacks: lexical clustering, no classification, the Top 5 from the hot meter.
+114.  **A keyless Top 5 can hold fewer than five stories.** Without an LLM every story keeps its source's category, and every Hacker News story is Dev Tools. The SPEC's two-per-category rule (§6.3) then left 3 picks in the fresh clone. The rule stays and the README says so.
+115.  **`pnpm gen:tokens --write`** fills the empty `ADMIN_TOKEN=` and `BOT_TOKEN=` lines of `.env.local`, as `gen:vapid --write` does. Pasting printed lines at the end would leave two copies of each key.

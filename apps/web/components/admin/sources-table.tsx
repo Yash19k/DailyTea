@@ -66,6 +66,15 @@ export function SourcesTable({ sources }: { sources: AdminSource[] }) {
             {sources.map((s) => (
               <SourceRow key={s.id} source={s} />
             ))}
+            {sources.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-3 py-4 text-muted">
+                  No sources yet. Run <code className="font-mono text-xs">pnpm seed</code> (on AWS:{' '}
+                  <code className="font-mono text-xs">pnpm prod seed</code>) to add the ones in
+                  sources.config.ts.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>

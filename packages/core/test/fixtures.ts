@@ -74,7 +74,12 @@ let storySeq = 0;
 export async function addStory(
   source: Source,
   title: string,
-  o: { now?: Date; hoursOld?: number; cluster?: Partial<NewCluster>; article?: Partial<NewArticle> } = {},
+  o: {
+    now?: Date;
+    hoursOld?: number;
+    cluster?: Partial<NewCluster>;
+    article?: Partial<NewArticle>;
+  } = {},
 ): Promise<Cluster> {
   storySeq++;
   const now = o.now ?? new Date();

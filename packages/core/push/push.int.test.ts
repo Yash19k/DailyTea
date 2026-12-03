@@ -30,9 +30,11 @@ const add = (name: string, prefs: Partial<PushPrefs>, failures = 0) =>
       : undefined,
   );
 
-const eqEndpoint = (name: string) => eq(pushSubscriptions.endpoint, `https://push.example.com/${name}`);
+const eqEndpoint = (name: string) =>
+  eq(pushSubscriptions.endpoint, `https://push.example.com/${name}`);
 
-const statusError = (statusCode: number) => Object.assign(new Error(`HTTP ${statusCode}`), { statusCode });
+const statusError = (statusCode: number) =>
+  Object.assign(new Error(`HTTP ${statusCode}`), { statusCode });
 
 beforeEach(async () => {
   await resetDb();
@@ -72,7 +74,8 @@ describe('pushToSubscribers', () => {
     await add('dying', { digest: true }, MAX_PUSH_FAILURES - 1);
     sendNotification.mockImplementation(async (sub) => {
       if (sub.endpoint.endsWith('/gone')) throw statusError(410);
-      if (sub.endpoint.endsWith('/flaky') || sub.endpoint.endsWith('/dying')) throw statusError(500);
+      if (sub.endpoint.endsWith('/flaky') || sub.endpoint.endsWith('/dying'))
+        throw statusError(500);
     });
 
     const result = await pushToSubscribers((p) => p.digest, {

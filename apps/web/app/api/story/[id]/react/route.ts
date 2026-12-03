@@ -27,7 +27,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         const body = await readJson(req, Body);
         const who = requester(req);
         if (!who.deviceId) {
-          throw new ValidationError('Reactions need this device’s id: reload the page and try again.');
+          throw new ValidationError(
+            'Reactions need this device’s id: reload the page and try again.',
+          );
         }
         await enforceRateLimit('react', who);
         const state = await setReaction({

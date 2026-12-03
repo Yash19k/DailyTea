@@ -46,7 +46,12 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     title,
     description,
     alternates: { canonical: `/digest/${d.date}` },
-    openGraph: { type: 'article', title: `TechPulse · ${title}`, description, url: `/digest/${d.date}` },
+    openGraph: {
+      type: 'article',
+      title: `TechPulse · ${title}`,
+      description,
+      url: `/digest/${d.date}`,
+    },
     twitter: { card: 'summary_large_image', title, description },
   };
 }
@@ -65,8 +70,8 @@ export default async function DigestPage({ params }: Params) {
       </h1>
       {d.status === 'preview' && (
         <p className="mt-2 rounded-md bg-accent-soft px-3 py-2 text-sm">
-          Preview: today’s digest is built at {getEnv().DIGEST_TIME} IST. Until then it follows
-          the live Top 5.
+          Preview: today’s digest is built at {getEnv().DIGEST_TIME} IST. Until then it follows the
+          live Top 5.
         </p>
       )}
 
@@ -97,7 +102,10 @@ export default async function DigestPage({ params }: Params) {
                   {item.sourceCount} {item.sourceCount === 1 ? 'source' : 'sources'}
                 </span>
                 <span aria-hidden>·</span>
-                <ExternalLink href={item.url} className="underline underline-offset-2 hover:text-fg">
+                <ExternalLink
+                  href={item.url}
+                  className="underline underline-offset-2 hover:text-fg"
+                >
                   Original
                 </ExternalLink>
               </p>
@@ -150,8 +158,8 @@ function EmptyDigest({ digestTime }: { digestTime: string }) {
       <p className="font-mono text-sm text-accent-text">Daily digest</p>
       <h1 className="mt-1 text-xl font-semibold">Nothing to send yet today</h1>
       <p className="mt-2 text-sm text-muted">
-        The digest is built at {digestTime} IST from the Top 5. Once the first stories of the
-        day are in, a preview shows up here.
+        The digest is built at {digestTime} IST from the Top 5. Once the first stories of the day
+        are in, a preview shows up here.
       </p>
       <div className="mt-5 flex justify-center gap-2">
         <Link

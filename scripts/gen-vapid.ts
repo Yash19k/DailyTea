@@ -19,7 +19,7 @@ if (hasFlag('write')) {
   else
     console.log(`… kept existing ${res.kept.join(', ')} in ${res.file} (use --force to replace)`);
 } else {
-  console.log('# Paste into .env.local (and SSM /techpulse/prod/* for production)');
+  console.log('# Paste into .env.local (production gets its own from pnpm aws:secrets)');
   console.log(`VAPID_PUBLIC_KEY=${publicKey}`);
   console.log(`VAPID_PRIVATE_KEY=${privateKey}`);
 }

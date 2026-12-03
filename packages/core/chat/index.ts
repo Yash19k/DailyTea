@@ -36,7 +36,11 @@ export const chatRequestSchema = z
   .superRefine((body, ctx) => {
     const last = body.messages.at(-1);
     if (last?.role !== 'user') {
-      ctx.addIssue({ code: 'custom', path: ['messages'], message: 'The last message must be a question.' });
+      ctx.addIssue({
+        code: 'custom',
+        path: ['messages'],
+        message: 'The last message must be a question.',
+      });
     } else if (last.text.length > CHAT_MAX_QUESTION_CHARS) {
       ctx.addIssue({
         code: 'custom',
@@ -83,7 +87,10 @@ export function chatFallback(ctx: ChatContext): string {
   const intro = "The AI can't answer right now (it's busy or out of quota for today).";
   const tldr = ctx.summaries.find((s) => s.mode === 'tldr');
   if (tldr?.mode === 'tldr' && tldr.content.bullets.length > 0) {
-    return [`${intro} The summary says:`, ...tldr.content.bullets.slice(0, 3).map((b) => `• ${b}`)].join('\n');
+    return [
+      `${intro} The summary says:`,
+      ...tldr.content.bullets.slice(0, 3).map((b) => `• ${b}`),
+    ].join('\n');
   }
   return `${intro} The story in short: ${extractiveFallback(ctx.input)}`;
 }
@@ -113,11 +120,13 @@ export async function* answerChat(
       sent = true;
       yield { type: 'delta', text };
     }
-    if (!sent) throw new LLMUnavailableError('invalid_output', 'The model returned an empty answer');
+    if (!sent)
+      throw new LLMUnavailableError('invalid_output', 'The model returned an empty answer');
     yield { type: 'done', fallback: false };
   } catch (err) {
     if (opts.signal?.aborted) return;
-    if (err instanceof LLMUnavailableError) log.warn({ reason: err.reason, story: ctx.storyId }, err.message);
+    if (err instanceof LLMUnavailableError)
+      log.warn({ reason: err.reason, story: ctx.storyId }, err.message);
     else log.error({ err, story: ctx.storyId }, 'chat failed');
     if (sent) {
       yield { type: 'error', message: 'The answer was cut off. Ask again in a minute.' };

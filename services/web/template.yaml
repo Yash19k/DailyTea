@@ -27,6 +27,12 @@ Parameters:
     Type: Number
     Default: 29
     Description: Lambda Web Adapter layer version (arm64, published by AWS in every region).
+  ConfigVersion:
+    Type: String
+    Default: ''
+    Description: >-
+      Hash of the SSM parameters' versions (pnpm deploy:web passes it). The site reads SSM
+      only when a container starts, so a changed value restarts it.
 
 Conditions:
   UseCdn: !Equals [!Ref EnableCdn, 'true']
@@ -66,6 +72,7 @@ Resources:
           NODE_ENV: production
           LOG_LEVEL: info
           SSM_PREFIX: !Ref SsmPrefix
+          CONFIG_VERSION: !Ref ConfigVersion
           DB_POOL_MAX: '2'
           # Which request header carries the caller's IP (apps/web/lib/request.ts).
           CLIENT_IP_SOURCE: !If [UseCdn, cloudfront, function-url]

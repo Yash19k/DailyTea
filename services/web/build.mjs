@@ -18,10 +18,12 @@ const dist = path.join(here, 'dist');
 
 const skipNext = process.argv.includes('--skip-next');
 if (!skipNext) {
-  const res = spawnSync('pnpm', ['--filter', '@techpulse/web', 'build'], {
+  // One command line: pnpm is a .cmd on Windows (needs a shell), and Node ≥ 24 deprecates an
+  // argument array together with `shell` (DEP0190).
+  const res = spawnSync('pnpm --filter @techpulse/web build', {
     cwd: repoRoot,
     stdio: 'inherit',
-    shell: process.platform === 'win32',
+    shell: true,
     env: { ...process.env, NEXT_OUTPUT: 'standalone', NODE_ENV: 'production' },
   });
   if (res.status !== 0) process.exit(res.status ?? 1);

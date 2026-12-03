@@ -36,14 +36,44 @@ async function seedTopPicks() {
   await getDb()
     .insert(topPicks)
     .values([
-      { snapshotAt: hoursAgo(0.5), rank: 1, clusterId: a.id, shareScore: 0.9, hook: 'The model everyone will try today' },
+      {
+        snapshotAt: hoursAgo(0.5),
+        rank: 1,
+        clusterId: a.id,
+        shareScore: 0.9,
+        hook: 'The model everyone will try today',
+      },
       { snapshotAt: hoursAgo(0.5), rank: 2, clusterId: b.id, shareScore: 0.8, hook: null },
-      { snapshotAt: hoursAgo(0.5), rank: 3, clusterId: c.id, shareScore: 0.7, hook: 'Grants for campus labs' },
+      {
+        snapshotAt: hoursAgo(0.5),
+        rank: 3,
+        clusterId: c.id,
+        shareScore: 0.7,
+        hook: 'Grants for campus labs',
+      },
     ]);
-  await getDb().insert(trends).values([
-    { computedAt: hoursAgo(1), entity: 'Gemini 4', count24h: 6, baselineDaily: 0, risingScore: 6, isNew: true, sparkline: [0, 0, 0, 0, 0, 0, 6] },
-    { computedAt: hoursAgo(1), entity: 'Google', count24h: 2, baselineDaily: 3, risingScore: -0.5, isNew: false, sparkline: [3, 3, 3, 3, 3, 3, 2] },
-  ]);
+  await getDb()
+    .insert(trends)
+    .values([
+      {
+        computedAt: hoursAgo(1),
+        entity: 'Gemini 4',
+        count24h: 6,
+        baselineDaily: 0,
+        risingScore: 6,
+        isNew: true,
+        sparkline: [0, 0, 0, 0, 0, 0, 6],
+      },
+      {
+        computedAt: hoursAgo(1),
+        entity: 'Google',
+        count24h: 2,
+        baselineDaily: 3,
+        risingScore: -0.5,
+        isNew: false,
+        sparkline: [3, 3, 3, 3, 3, 3, 2],
+      },
+    ]);
   return [a, b, c];
 }
 
@@ -121,12 +151,18 @@ describe('posting', () => {
     await seedTopPicks();
     const first = await markDigestPosted('today', 'bot', NOW);
     expect(first.alreadyPosted).toBe(false);
-    expect(first.digest).toMatchObject({ status: 'stored', postedVia: 'bot', postedAt: NOW.toISOString() });
+    expect(first.digest).toMatchObject({
+      status: 'stored',
+      postedVia: 'bot',
+      postedAt: NOW.toISOString(),
+    });
 
     // Its stories count as shared by the bot (out of the Top 5 for a week).
     const botShares = await getDb().select().from(shares);
     expect(botShares).toHaveLength(3);
-    expect(new Set(botShares.map((r) => [r.channel, r.nickname].join()))).toEqual(new Set(['bot,']));
+    expect(new Set(botShares.map((r) => [r.channel, r.nickname].join()))).toEqual(
+      new Set(['bot,']),
+    );
 
     const again = await markDigestPosted(TODAY, 'bot', hoursAgo(-1));
     expect(again.alreadyPosted).toBe(true);
@@ -142,7 +178,12 @@ describe('posting', () => {
 
   it('"Posted it?" on the digest page shares every story once and marks it manual', async () => {
     const stories = await seedTopPicks();
-    const res = await recordDigestShare({ date: 'today', deviceId: 'dev-1', nickname: '  Asha ', now: NOW });
+    const res = await recordDigestShare({
+      date: 'today',
+      deviceId: 'dev-1',
+      nickname: '  Asha ',
+      now: NOW,
+    });
     expect(res.alreadyPosted).toBe(false);
     expect(res.digest.postedVia).toBe('manual');
     const rows = await getDb().select().from(shares);
@@ -150,10 +191,17 @@ describe('posting', () => {
     expect(new Set(rows.map((r) => r.nickname))).toEqual(new Set(['Asha']));
 
     // A second tap (or the bot afterwards) doesn't share again.
-    const again = await recordDigestShare({ date: TODAY, deviceId: 'dev-2', nickname: 'Ravi', now: NOW });
+    const again = await recordDigestShare({
+      date: TODAY,
+      deviceId: 'dev-2',
+      nickname: 'Ravi',
+      now: NOW,
+    });
     expect(again.alreadyPosted).toBe(true);
     expect(await getDb().select().from(shares)).toHaveLength(3);
-    await expect(markDigestPosted(TODAY, 'bot', NOW)).resolves.toMatchObject({ alreadyPosted: true });
+    await expect(markDigestPosted(TODAY, 'bot', NOW)).resolves.toMatchObject({
+      alreadyPosted: true,
+    });
   });
 });
 

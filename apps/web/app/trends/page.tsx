@@ -33,8 +33,7 @@ export default async function TrendsPage() {
 
       {trends.length === 0 ? (
         <p className="mt-8 rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted">
-          No trends yet. The radar needs a few hours of classified stories; it updates every
-          hour.
+          No trends yet. The radar needs a few hours of classified stories; it updates every hour.
         </p>
       ) : (
         <ol className="mt-6 divide-y divide-border rounded-lg border border-border bg-surface">
@@ -45,8 +44,8 @@ export default async function TrendsPage() {
       )}
 
       <p className="mt-4 text-xs text-muted">
-        Rising score = (stories in the last 24 h − the daily average of the 7 days before) ÷
-        √(that average + 1). Tap an entry to see its stories.
+        Rising score = (stories in the last 24 h − the daily average of the 7 days before) ÷ √(that
+        average + 1). Tap an entry to see its stories.
       </p>
     </div>
   );
@@ -105,7 +104,13 @@ function Sparkline({ values }: { values: number[] }) {
       viewBox={`0 0 ${w} ${h}`}
       className="shrink-0 text-accent"
     >
-      <polyline points={points} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" />
+      <polyline
+        points={points}
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={1.5}
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

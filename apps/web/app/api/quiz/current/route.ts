@@ -12,7 +12,10 @@ export async function GET(req: Request) {
   return handle('quiz.current', async () => {
     const quiz = await getQuiz();
     if (!quiz) {
-      return Response.json({ quiz: null, leaderboard: [] }, { headers: { 'Cache-Control': 'no-store' } });
+      return Response.json(
+        { quiz: null, leaderboard: [] },
+        { headers: { 'Cache-Control': 'no-store' } },
+      );
     }
     const [view, leaderboard] = await Promise.all([
       quizView(quiz, requester(req).deviceId),

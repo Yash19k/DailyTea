@@ -39,6 +39,7 @@ infra/base.yaml      RDS, artifacts bucket, techpulse-alerts SNS topic, $5 budge
 services/wa-bot/     OPTIONAL WhatsApp bot (Baileys 7, Docker, off by default): its own npm package + lockfile,
                      outside the pnpm workspace; talks to the site only through /api/digest + /api/bot/*
 scripts/             CLI scripts (tsx); import "./_env" first
+docs/                architecture.md (Mermaid) + screenshots/ used by README.md
 ```
 
 Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.json `exports: "./*"`),
@@ -64,7 +65,7 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 | Run any job locally                     | `pnpm job <name>` (no name lists the jobs)                                                     |
 | Pick the Top 5 + pre-generate summaries | `pnpm job share-picker` (one batched LLM call; summaries cached)                               |
 | Re-rank + print top 10 (no fetch)       | `pnpm report:hot` (`--engagement` refreshes counts first; `--merge-all` merge-checks all 72 h) |
-| Generate tokens / VAPID keys            | `pnpm gen:tokens` / `pnpm gen:vapid --write` (into `.env.local`)                               |
+| Generate tokens / VAPID keys            | `pnpm gen:tokens --write` / `pnpm gen:vapid --write` (into `.env.local`)                       |
 | Deploy to AWS (order: base, web, jobs)  | `pnpm deploy:base` / `pnpm deploy:web` / `pnpm deploy:jobs` (local AWS CLI login)              |
 | Production config → SSM                 | `pnpm aws:secrets` (prints names only; generated tokens are kept once created)                 |
 | Run against production                  | `pnpm prod migrate` / `prod seed` / `prod job <name>` / `prod status [hours]`                  |
@@ -100,13 +101,17 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 - **pnpm 12** errors on unapproved dependency build scripts (`allowBuilds` in pnpm-workspace.yaml) and refuses packages younger than its minimum release age (it auto-adds `minimumReleaseAgeExclude` entries).
 - **Root `.env.local`**: Next only reads env files from `apps/web`, and `@next/env` caches its first load — `next.config.ts` loads the root files with `process.loadEnvFile` instead.
 - **Empty env values**: `.env` lines like `KEY=` produce `''`; use `||` not `??` when reading `process.env` directly (env.ts already strips empties).
-- **Local Postgres port is 5433** (5432 is commonly taken). Postgres 18 images mount the volume at `/var/lib/postgresql`.
+- **Local Postgres port is 5433** (5432 is commonly taken). Postgres 18 images mount the volume at `/var/lib/postgresql`. Compose pins `container_name: techpulse-db`, so a second checkout on the same machine can't `pnpm db:up`: point its `.env.local` at another database in that container.
 - **Migrations need a direct connection** (`DATABASE_URL_UNPOOLED`); pooled PgBouncer URLs (Neon `-pooler`, Supabase 6543) break DDL sessions.
 - **AWS Free plan account**: RDS rejects backup retention > 1 day ("exceeds the maximum available to free tier customers"); a failed `CREATE` leaves the stack in `ROLLBACK_COMPLETE`, which must be deleted before deploying again. RDS (~$21/month) is paid from the plan's credits.
 - **RDS TLS**: node-postgres lets `sslmode` in the URL override the `ssl` option, so `connectionOptions()` strips it for `*.rds.amazonaws.com` and verifies against the bundled ap-south-1 roots (`db/rds-ca.ts`); never add `sslmode` to the RDS URL.
 - **Function URL behind CloudFront**: never forward the viewer's `Host` (the URL answers only to its own host): use AllViewerExceptHostHeader. Lambda OAC is unusable here (POST bodies need an `x-amz-content-sha256` header browsers don't send), hence the origin secret + `middleware.ts`.
 - **Lambda Web Adapter**: `run.sh` is the handler and must have LF endings (build.mjs writes it; SAM zips it 0755 on Windows); readiness is a TCP check so a DB outage doesn't fail cold starts. Next standalone listens on `PORT=8080`, `HOSTNAME=127.0.0.1`.
 - **SAM CLI isn't on the Git Bash PATH** here: the deploy script falls back to `C:\Program Files\Amazon\AWSSAMCLI\bin\sam.cmd`.
+- **Spawning pnpm/sam from scripts**: they are `.cmd` files on Windows (a shell is needed), and Node ≥ 24 deprecates an argument array with `shell: true` (DEP0190). Use `spawnCommand()` from `scripts/_aws.ts`, which builds one quoted command line on Windows.
+- **SSM values reach a function only when a new container starts**, and SAM names code uploads by a content hash: redeploying unchanged code restarts nothing. Deploys pass `ConfigVersion` (a hash of the SSM parameters' names and versions) into each function's environment as `CONFIG_VERSION`, so after `pnpm aws:secrets` changed a value, `pnpm deploy:web` + `pnpm deploy:jobs` apply it.
+- **Bedrock on this account**: the Nova Lite/Micro quotas are 0 (AWS Free plan), so every call is `ThrottlingException: Too many tokens per day`, and the templates grant no `bedrock:InvokeModel*`. Gemini is the provider in production.
+- **CloudWatch bills a metric-math alarm per metric in its expression**: the jobs stack's 3 alarms are 14 alarm metrics (10 free). Adding a function to an alarm adds $0.10/month.
 - **`pnpm prod …` never reads `.env.local`** (`TECHPULSE_PROD=1` makes `_env.ts` skip it), so a local `DATABASE_URL_UNPOOLED` can't redirect a production migration.
 - **Gemini**: `gemini-2.5-flash`/`-pro` were shut down 2026-12-01; 3.6+/3.5-Lite reject `temperature`/`top_p`/`top_k` on newer models — don't send them. `gemini-embedding-2` has no `taskType` (prefix the text instead) and returns ONE aggregated vector if you pass several strings as `contents` — wrap each text in its own Content object. Free-tier limits are only visible in the AI Studio dashboard.
 - **OpenAI**: `gpt-5-nano`/`gpt-5-mini` shut down 2026-12-11; defaults are `gpt-6-luna` / `gpt-6.1-terra`.

@@ -18,7 +18,9 @@ self.addEventListener('activate', (event) => {
     (async () => {
       const keys = await caches.keys();
       await Promise.all(
-        keys.filter((k) => k.startsWith('tp-') && !k.endsWith(VERSION)).map((k) => caches.delete(k)),
+        keys
+          .filter((k) => k.startsWith('tp-') && !k.endsWith(VERSION))
+          .map((k) => caches.delete(k)),
       );
       await self.clients.claim();
     })(),
@@ -55,7 +57,10 @@ async function offlinePage() {
   const cache = await caches.open(FEED_CACHE);
   return (
     (await cache.match('/')) ??
-    new Response(OFFLINE_HTML, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } })
+    new Response(OFFLINE_HTML, {
+      status: 503,
+      headers: { 'Content-Type': 'text/html; charset=utf-8' },
+    })
   );
 }
 

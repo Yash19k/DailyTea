@@ -17,11 +17,31 @@ const DEV_B = '22222222-2222-4222-8222-222222222222';
 let source: Source;
 
 const FACTS = [
-  ['Gemini 4 ships', 'Google', 'Google released Gemini 4 on Tuesday with a much larger context window.'],
-  ['Nvidia unveils Rubin', 'Nvidia', 'Nvidia unveiled its Rubin data-centre chips at a Taipei event this week.'],
-  ['Anthropic publishes encryption paper', 'Anthropic', 'Anthropic published a paper on encrypted model weights for cloud users.'],
-  ['Soket AI raises funding', 'Soket AI', 'Soket AI raised 27 million dollars to build Indian language models.'],
-  ['OpenAI launches Dots', 'OpenAI', 'OpenAI launched Dots, a new assistant for Salesforce customers.'],
+  [
+    'Gemini 4 ships',
+    'Google',
+    'Google released Gemini 4 on Tuesday with a much larger context window.',
+  ],
+  [
+    'Nvidia unveils Rubin',
+    'Nvidia',
+    'Nvidia unveiled its Rubin data-centre chips at a Taipei event this week.',
+  ],
+  [
+    'Anthropic publishes encryption paper',
+    'Anthropic',
+    'Anthropic published a paper on encrypted model weights for cloud users.',
+  ],
+  [
+    'Soket AI raises funding',
+    'Soket AI',
+    'Soket AI raised 27 million dollars to build Indian language models.',
+  ],
+  [
+    'OpenAI launches Dots',
+    'OpenAI',
+    'OpenAI launched Dots, a new assistant for Salesforce customers.',
+  ],
 ] as const;
 
 async function seedWeek() {
@@ -67,7 +87,13 @@ describe('runQuiz', () => {
     await seedWeek();
     setMockResponder('quiz', () => goodReply());
     const result = await runQuiz({ now: NOW });
-    expect(result).toMatchObject({ weekStart: WEEK, candidates: 5, questions: 5, fromModel: 5, model: 'mock-smart' });
+    expect(result).toMatchObject({
+      weekStart: WEEK,
+      candidates: 5,
+      questions: 5,
+      fromModel: 5,
+      model: 'mock-smart',
+    });
 
     const quiz = await getQuiz();
     expect(quiz?.weekStart).toBe(WEEK);
@@ -92,7 +118,9 @@ describe('runQuiz', () => {
 
   it('skips a week without enough stories', async () => {
     await addStory(source, 'Lonely story', { now: NOW });
-    await expect(runQuiz({ now: NOW })).resolves.toMatchObject({ skipped: 'not enough stories this week' });
+    await expect(runQuiz({ now: NOW })).resolves.toMatchObject({
+      skipped: 'not enough stories this week',
+    });
   });
 });
 
@@ -122,19 +150,43 @@ describe('playing', () => {
       expect(res.correct).toBe(true);
     }
     const wrong = (quiz.questions[0]!.correctIndex + 1) % 4;
-    const first = await answerQuizQuestion({ quizId: quiz.id, deviceId: DEV_B, nickname: 'Ravi', index: 0, choice: wrong });
+    const first = await answerQuizQuestion({
+      quizId: quiz.id,
+      deviceId: DEV_B,
+      nickname: 'Ravi',
+      index: 0,
+      choice: wrong,
+    });
     expect(first).toMatchObject({ correct: false, correctIndex: quiz.questions[0]!.correctIndex });
     expect(first.supportingSentence).toBe(FACTS[0][2]);
 
     // Locked: no skipping ahead, no changing an answer, no second attempt.
     await expect(
-      answerQuizQuestion({ quizId: quiz.id, deviceId: DEV_B, nickname: 'Ravi', index: 2, choice: 0 }),
+      answerQuizQuestion({
+        quizId: quiz.id,
+        deviceId: DEV_B,
+        nickname: 'Ravi',
+        index: 2,
+        choice: 0,
+      }),
     ).rejects.toThrow('Answer question 2 next.');
     await expect(
-      answerQuizQuestion({ quizId: quiz.id, deviceId: DEV_B, nickname: 'Ravi', index: 0, choice: 0 }),
+      answerQuizQuestion({
+        quizId: quiz.id,
+        deviceId: DEV_B,
+        nickname: 'Ravi',
+        index: 0,
+        choice: 0,
+      }),
     ).rejects.toBeInstanceOf(ValidationError);
     await expect(
-      answerQuizQuestion({ quizId: quiz.id, deviceId: DEV_A, nickname: 'Asha', index: 0, choice: 0 }),
+      answerQuizQuestion({
+        quizId: quiz.id,
+        deviceId: DEV_A,
+        nickname: 'Asha',
+        index: 0,
+        choice: 0,
+      }),
     ).rejects.toThrow('You already finished this quiz.');
 
     const viewB = await quizView(quiz, DEV_B);
@@ -145,14 +197,27 @@ describe('playing', () => {
     expect(await quizLeaderboard(quiz.id)).toEqual([
       expect.objectContaining({ rank: 1, nickname: 'Asha', score: total, total }),
     ]);
-    expect(await listQuizzes()).toEqual([{ id: quiz.id, weekStart: WEEK, questions: total, players: 1 }]);
+    expect(await listQuizzes()).toEqual([
+      { id: quiz.id, weekStart: WEEK, questions: total, players: 1 },
+    ]);
   });
 
   it('turns older quizzes into practice mode', async () => {
-    await getDb().insert(quizzes).values({
-      weekStart: '2026-11-23',
-      questions: [{ question: 'Old?', options: ['a', 'b', 'c', 'd'], correctIndex: 2, explanation: 'c', clusterId: 'x', supportingSentence: 'c is right here.' }],
-    });
+    await getDb()
+      .insert(quizzes)
+      .values({
+        weekStart: '2026-11-23',
+        questions: [
+          {
+            question: 'Old?',
+            options: ['a', 'b', 'c', 'd'],
+            correctIndex: 2,
+            explanation: 'c',
+            clusterId: 'x',
+            supportingSentence: 'c is right here.',
+          },
+        ],
+      });
     await getDb().insert(quizzes).values({ weekStart: WEEK, questions: [] });
     const old = (await getQuiz('2026-11-23'))!;
     const view = await quizView(old, DEV_A);

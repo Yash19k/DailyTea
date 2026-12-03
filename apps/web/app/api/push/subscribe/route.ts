@@ -39,7 +39,10 @@ export async function POST(req: Request) {
       deviceId: who.deviceId,
       isAdmin: caller(req) === 'admin',
     });
-    return Response.json({ prefs: body.prefs }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
+    return Response.json(
+      { prefs: body.prefs },
+      { status: 201, headers: { 'Cache-Control': 'no-store' } },
+    );
   });
 }
 

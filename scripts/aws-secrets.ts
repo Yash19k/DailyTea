@@ -14,7 +14,7 @@
  * before the first `pnpm deploy:base`).
  */
 import './_env';
-import { randomBytes, randomInt } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import {
   GetParameterCommand,
   GetParametersByPathCommand,
@@ -136,6 +136,25 @@ async function currentValues(): Promise<Map<string, string>> {
   return values;
 }
 
+/**
+ * A short hash of the names and versions (never the values) of every /techpulse/prod/
+ * parameter. The deploys hand it to the functions as CONFIG_VERSION: they read SSM only
+ * when a container starts, so a changed configuration restarts them, and an unchanged one
+ * leaves the stack as it is.
+ */
+export async function configVersion(): Promise<string> {
+  const versions: string[] = [];
+  let NextToken: string | undefined;
+  do {
+    const res = await ssm.send(
+      new GetParametersByPathCommand({ Path: SSM_PREFIX.replace(/\/$/, ''), NextToken }),
+    );
+    for (const p of res.Parameters ?? []) versions.push(`${p.Name}@${p.Version}`);
+    NextToken = res.NextToken;
+  } while (NextToken);
+  return createHash('sha256').update(versions.sort().join('\n')).digest('hex').slice(0, 12);
+}
+
 async function databaseUrl(): Promise<string | null> {
   const base = stackOutputs(STACKS.base);
   if (!base?.DbEndpoint) return null;
@@ -217,5 +236,9 @@ export async function pushSecrets(): Promise<{ changed: string[] }> {
 if (process.argv[1] && /aws-secrets\.ts$/.test(process.argv[1])) {
   console.log(`DB master password: ${await ensureDbPassword()}`);
   console.log(`CloudFront origin secret: ${await ensureOriginSecret()}`);
-  await pushSecrets();
+  const { changed } = await pushSecrets();
+  if (changed.length)
+    console.log(
+      '\nThe functions read SSM when they start: run pnpm deploy:web and pnpm deploy:jobs to restart them with the new values.',
+    );
 }

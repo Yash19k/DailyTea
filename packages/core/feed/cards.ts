@@ -158,7 +158,6 @@ export function toCard(r: CardRow): StoryCardData {
   };
 }
 
-
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '') : [];
 

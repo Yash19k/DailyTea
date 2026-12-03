@@ -24,7 +24,13 @@ const targetOf = (d: DigestShareData): ShareTarget => ({
  * out inside the tap, then "Posted it to the group?" marks the digest (and its stories) as
  * shared, which also stops the optional bot from posting it again.
  */
-export function DigestShare({ digest, className }: { digest: DigestShareData; className?: string }) {
+export function DigestShare({
+  digest,
+  className,
+}: {
+  digest: DigestShareData;
+  className?: string;
+}) {
   const target = targetOf(digest);
   const posted = useLastShared(
     target.id,

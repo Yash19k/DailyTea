@@ -51,8 +51,6 @@ describe('computeTrendRows', () => {
 
   it('ignores counts from the future and treats unknown first-seen as new', () => {
     const rows = computeTrendRows([at('x', -2, 9), at('y', 1, 3)], new Map(), NOW);
-    expect(rows).toEqual([
-      expect.objectContaining({ entity: 'y', count24h: 3, isNew: true }),
-    ]);
+    expect(rows).toEqual([expect.objectContaining({ entity: 'y', count24h: 3, isNew: true })]);
   });
 });

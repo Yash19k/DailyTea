@@ -1,5 +1,5 @@
 /** Shared helpers for the AWS scripts (deploy, secrets, prod). Uses the local AWS CLI login. */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync, type SpawnSyncOptions } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { findRepoRoot } from '@techpulse/core/util';
@@ -24,6 +24,21 @@ export function awsJson<T>(args: string[]): T {
   return (out.trim() ? JSON.parse(out) : null) as T;
 }
 
+/** Quotes an argument for cmd.exe unless it is plainly safe. */
+function cmdQuote(arg: string): string {
+  return /^[\w@+=:,./\\-]+$/.test(arg) ? arg : `"${arg.replace(/"/g, '""')}"`;
+}
+
+/**
+ * spawnSync that also starts .cmd files (pnpm, sam) on Windows. Those need a shell, and with
+ * `shell` Node ≥ 24 deprecates an argument array (DEP0190: joined unquoted), so on Windows this
+ * builds one quoted command line. `cmd` itself is used as given (pre-quote paths with spaces).
+ */
+export function spawnCommand(cmd: string, args: string[], opts: SpawnSyncOptions = {}) {
+  if (process.platform !== 'win32') return spawnSync(cmd, args, opts);
+  return spawnSync([cmd, ...args.map(cmdQuote)].join(' '), { ...opts, shell: true });
+}
+
 /** Runs a command with inherited output; exits the script if it fails. */
 export function run(
   cmd: string,
@@ -31,12 +46,10 @@ export function run(
   opts: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
 ) {
   console.log(`\n$ ${[cmd, ...args].join(' ')}`);
-  const res = spawnSync(cmd, args, {
+  const res = spawnCommand(cmd, args, {
     cwd: opts.cwd ?? ROOT,
     stdio: 'inherit',
     env: { ...process.env, ...opts.env },
-    // .cmd files (pnpm, sam on Windows) only start through a shell.
-    shell: process.platform === 'win32',
   });
   if (res.status !== 0) {
     console.error(`✖ ${cmd} exited with ${res.status ?? res.signal}`);
@@ -46,10 +59,7 @@ export function run(
 
 /** The SAM CLI: on PATH, or its default Windows install location. */
 export function samCommand(): string {
-  const probe = spawnSync('sam', ['--version'], {
-    shell: process.platform === 'win32',
-    stdio: 'ignore',
-  });
+  const probe = spawnCommand('sam', ['--version'], { stdio: 'ignore' });
   if (probe.status === 0) return 'sam';
   const win = 'C:\\Program Files\\Amazon\\AWSSAMCLI\\bin\\sam.cmd';
   if (process.platform === 'win32' && existsSync(win)) return `"${win}"`;

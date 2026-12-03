@@ -71,7 +71,8 @@ export async function quizView(quiz: Quiz, deviceId: string | null): Promise<Qui
 
 /** `week` is a Monday (`YYYY-MM-DD`); without one, the latest quiz. Null when none. */
 export async function getQuiz(week?: string): Promise<Quiz | null> {
-  if (week !== undefined && !isDateString(week)) throw new ValidationError('Use a week like 2026-11-30.');
+  if (week !== undefined && !isDateString(week))
+    throw new ValidationError('Use a week like 2026-11-30.');
   const db = getDb();
   const [row] = week
     ? await db.select().from(quizzes).where(eq(quizzes.weekStart, week))
@@ -99,7 +100,11 @@ export async function answerQuizQuestion(input: {
   }
   const question = quiz.questions[input.index];
   if (!question) throw new ValidationError('No such question.');
-  if (!Number.isInteger(input.choice) || input.choice < 0 || input.choice >= question.options.length) {
+  if (
+    !Number.isInteger(input.choice) ||
+    input.choice < 0 ||
+    input.choice >= question.options.length
+  ) {
     throw new ValidationError('Pick one of the four options.');
   }
 
@@ -188,5 +193,10 @@ export async function listQuizzes(limit = 20): Promise<QuizListItem[]> {
            (select count(*)::int from quiz_attempts a where a.quiz_id = q.id
               and jsonb_array_length(a.answers) >= jsonb_array_length(q.questions)) as players
     from quizzes q order by q.week_start desc limit ${limit}`);
-  return rows.map((r) => ({ id: r.id, weekStart: r.week_start, questions: r.questions, players: r.players }));
+  return rows.map((r) => ({
+    id: r.id,
+    weekStart: r.week_start,
+    questions: r.questions,
+    players: r.players,
+  }));
 }

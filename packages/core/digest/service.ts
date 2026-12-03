@@ -4,12 +4,7 @@ import { digests } from '../db/schema';
 import { getEnv } from '../env';
 import { getTop5 } from '../feed/top5';
 import { pushToSubscribers, type PushResult } from '../push/send';
-import type {
-  DigestItem,
-  DigestListItem,
-  DigestPostedVia,
-  DigestView,
-} from '../shared/digest';
+import type { DigestItem, DigestListItem, DigestPostedVia, DigestView } from '../shared/digest';
 import { normalizeNickname } from '../shared/identity';
 import { istDateString, resolveDateParam } from '../shared/time';
 import { digestText, shareLink } from '../shared/whatsapp';
@@ -250,7 +245,9 @@ export interface DigestRunResult {
  * The digest job (DIGEST_TIME): build, store, and push the reminder once a day to
  * subscribers who want it. `push: false` rebuilds only (the admin's button).
  */
-export async function runDigest(opts: { now?: Date; push?: boolean } = {}): Promise<DigestRunResult> {
+export async function runDigest(
+  opts: { now?: Date; push?: boolean } = {},
+): Promise<DigestRunResult> {
   const now = opts.now ?? new Date();
   const built = await buildDigest(now);
   const base = { date: built.date, items: built.items.length, trending: built.trendingTerms };

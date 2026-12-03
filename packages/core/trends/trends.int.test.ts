@@ -14,9 +14,21 @@ afterAll(closeDb);
 describe('runTrends', () => {
   it('counts entities per hour, scores them against their baseline and keeps a snapshot', async () => {
     // Gemini 4: three stories today (one spelled in lower case), never before.
-    await addCluster({ title: 'Gemini 4 launches', entities: ['Gemini 4', 'Google'], firstSeenAt: hoursAgo(2) });
-    await addCluster({ title: 'Gemini 4 benchmarks', entities: ['Gemini 4'], firstSeenAt: hoursAgo(5) });
-    await addCluster({ title: 'gemini 4 hands-on', entities: ['gemini 4'], firstSeenAt: hoursAgo(9) });
+    await addCluster({
+      title: 'Gemini 4 launches',
+      entities: ['Gemini 4', 'Google'],
+      firstSeenAt: hoursAgo(2),
+    });
+    await addCluster({
+      title: 'Gemini 4 benchmarks',
+      entities: ['Gemini 4'],
+      firstSeenAt: hoursAgo(5),
+    });
+    await addCluster({
+      title: 'gemini 4 hands-on',
+      entities: ['gemini 4'],
+      firstSeenAt: hoursAgo(9),
+    });
     // Google: two stories today, but it shows up every day.
     await addCluster({ title: 'Google earnings', entities: ['Google'], firstSeenAt: hoursAgo(20) });
     // A story that isn't about tech doesn't count.

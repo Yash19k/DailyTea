@@ -1,4 +1,4 @@
-# Local development database: Postgres 18 + pgvector (Neon default major).
+# Local development database: Postgres 18 + pgvector (the same major as production RDS).
 # Host port 5433 (5432 is often taken by a system Postgres).
 services:
   db:

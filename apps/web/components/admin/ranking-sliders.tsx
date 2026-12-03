@@ -199,6 +199,12 @@ export function RankingSliders({
               </li>
             );
           })}
+          {preview.top.length === 0 && (
+            <li className="px-3 py-4 text-sm text-muted">
+              No stories from the last 72 hours to rank yet: the preview fills in once the jobs have
+              run.
+            </li>
+          )}
         </ol>
       </div>
     </div>

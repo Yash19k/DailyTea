@@ -14,6 +14,12 @@ Parameters:
     Type: String
     Default: cron(30 8 * * ? *)
     Description: When the daily digest is built and pushed, in IST (DIGEST_TIME, default 08:30).
+  ConfigVersion:
+    Type: String
+    Default: ''
+    Description: >-
+      Hash of the SSM parameters' versions (pnpm deploy:jobs passes it). The functions read
+      SSM only when a container starts, so a changed value restarts them.
 
 Globals:
   Function:
@@ -27,6 +33,7 @@ Globals:
         NODE_ENV: production
         LOG_LEVEL: info
         SSM_PREFIX: !Ref SsmPrefix
+        CONFIG_VERSION: !Ref ConfigVersion
         # Small pools: every warm container keeps its connections, and RDS t4g.micro
         # allows ~80 in total.
         DB_POOL_MAX: '2'

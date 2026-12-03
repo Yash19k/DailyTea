@@ -12,7 +12,11 @@ import { cn } from '@/lib/utils';
 
 const MAX_TURNS = 6;
 const MAX_QUESTION = 500;
-const SUGGESTIONS = ['What happened, in short?', 'Why does it matter for developers?', 'What do the outlets disagree on?'];
+const SUGGESTIONS = [
+  'What happened, in short?',
+  'Why does it matter for developers?',
+  'What do the outlets disagree on?',
+];
 
 interface Message {
   role: 'user' | 'assistant';
@@ -85,7 +89,9 @@ export function StoryChat({ storyId, className }: { storyId: string; className?:
         signal: controller.signal,
       });
       if (!res.ok) {
-        const data = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
+        const data = (await res.json().catch(() => null)) as {
+          error?: { message?: string };
+        } | null;
         throw new Error(data?.error?.message ?? `Request failed (${res.status})`);
       }
       if (!res.body) {
@@ -163,7 +169,9 @@ export function StoryChat({ storyId, className }: { storyId: string; className?:
                 m.text
               )}
               {m.fallback && (
-                <span className="mt-1 block text-[11px] text-muted">From the summary, not the AI.</span>
+                <span className="mt-1 block text-[11px] text-muted">
+                  From the summary, not the AI.
+                </span>
               )}
               {m.error && (
                 <span role="alert" className="mt-1 block text-xs text-bad">

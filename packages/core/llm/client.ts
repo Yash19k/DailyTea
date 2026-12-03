@@ -368,8 +368,7 @@ export async function* streamText(call: LLMCall): AsyncGenerator<string> {
       yield piece;
     }
   } catch (err) {
-    const pe =
-      err instanceof ProviderError ? err : new ProviderError(errorSummary(err), 'unknown');
+    const pe = err instanceof ProviderError ? err : new ProviderError(errorSummary(err), 'unknown');
     await recordUsage({
       feature: call.feature,
       provider: provider.name,

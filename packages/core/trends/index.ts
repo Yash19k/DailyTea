@@ -55,7 +55,11 @@ export async function computeTrends(now: Date): Promise<TrendRow[]> {
       from entity_counts
       where hour >= ${since}
         and entity in (select entity from entity_counts where hour >= ${dayAgo})`)
-  ).rows.map((r): EntityHourCount => ({ entity: r.entity, hour: new Date(r.hour), count: r.count }));
+  ).rows.map((r): EntityHourCount => ({
+    entity: r.entity,
+    hour: new Date(r.hour),
+    count: r.count,
+  }));
 
   type FirstRow = { entity: string; first: string };
   const firstSeen = new Map(

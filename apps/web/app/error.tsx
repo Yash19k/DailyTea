@@ -12,8 +12,7 @@ export default function ErrorPage({
     <div role="alert" className="mx-auto mt-16 max-w-md text-center">
       <h1 className="text-xl font-semibold">Something went wrong</h1>
       <p className="mt-2 text-sm text-muted">
-        We couldn’t load this page. If the site was idle, the database may still be waking up: try
-        again in a few seconds.
+        We couldn’t load this page. Try again in a few seconds, or open the home page.
       </p>
       <div className="mt-5 flex justify-center gap-2">
         <button

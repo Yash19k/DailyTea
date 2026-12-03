@@ -9,9 +9,11 @@
  *         adds CloudFront (needs an AWS account verified for CloudFront); the choice is kept
  *         for later deploys. When the public URL changes, it is stored as SITE_URL and the
  *         site is built and deployed again.
+ * jobs and web pass CONFIG_VERSION (a hash of the SSM parameters' versions) to their
+ * functions, so a deploy after `pnpm aws:secrets` changed a value restarts them with it.
  */
 import './_env';
-import { ensureDbPassword, ensureOriginSecret, pushSecrets } from './aws-secrets';
+import { configVersion, ensureDbPassword, ensureOriginSecret, pushSecrets } from './aws-secrets';
 import {
   awsJson,
   defaultVpcId,
@@ -97,14 +99,14 @@ async function deployBase() {
 
 async function deployJobs() {
   run('pnpm', ['--filter', '@techpulse/jobs', 'build']);
-  samDeploy('jobs');
+  samDeploy('jobs', [`ConfigVersion=${await configVersion()}`]);
 }
 
-function buildAndDeployWeb(siteUrl: string | undefined, cdn: 'true' | 'false') {
+async function buildAndDeployWeb(siteUrl: string | undefined, cdn: 'true' | 'false') {
   run('pnpm', ['--filter', '@techpulse/web-lambda', 'build'], {
     env: siteUrl ? { SITE_URL: siteUrl } : {},
   });
-  samDeploy('web', [`EnableCdn=${cdn}`]);
+  samDeploy('web', [`EnableCdn=${cdn}`, `ConfigVersion=${await configVersion()}`]);
 }
 
 async function deployWeb() {
@@ -114,12 +116,12 @@ async function deployWeb() {
   const cdn = cdnSetting();
   console.log(`CloudFront: ${cdn === 'true' ? 'on' : 'off (the function URL is the site)'}`);
   const before = stackOutputs(STACKS.web)?.SiteUrl;
-  buildAndDeployWeb(before, cdn);
+  await buildAndDeployWeb(before, cdn);
   const after = stackOutputs(STACKS.web)?.SiteUrl;
   if (after && after !== before) {
     console.log(`\nSite URL is ${after}: storing it as SITE_URL and deploying again.`);
     await pushSecrets();
-    buildAndDeployWeb(after, cdn);
+    await buildAndDeployWeb(after, cdn);
   }
   console.log(`\n✔ ${after ?? '(no SiteUrl output)'}`);
 }

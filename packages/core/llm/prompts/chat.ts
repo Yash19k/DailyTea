@@ -19,7 +19,11 @@ export function summariesText(summaries: readonly AiSummary[]): string {
   for (const s of summaries) {
     switch (s.mode) {
       case 'tldr':
-        out.push('TL;DR:', ...s.content.bullets.map((b) => `- ${b}`), `Bottom line: ${s.content.bottomLine}`);
+        out.push(
+          'TL;DR:',
+          ...s.content.bullets.map((b) => `- ${b}`),
+          `Bottom line: ${s.content.bottomLine}`,
+        );
         break;
       case 'simple':
         out.push(`In simple words: ${s.content.text}`);
@@ -56,7 +60,11 @@ Rules:
     `<story headline="${attr(input.title)}">`,
   ];
   for (const a of input.articles) {
-    parts.push(`<article outlet="${attr(a.outlet)}" title="${attr(a.title)}">`, neutralize(a.text), '</article>');
+    parts.push(
+      `<article outlet="${attr(a.outlet)}" title="${attr(a.title)}">`,
+      neutralize(a.text),
+      '</article>',
+    );
   }
   if (input.articles.length === 0 && input.excerpts.length > 0) {
     parts.push('<excerpts>', ...input.excerpts.map(neutralize), '</excerpts>');
