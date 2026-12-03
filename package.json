@@ -33,6 +33,7 @@
     "report:hot": "pnpm --filter @dailytea/scripts report:hot",
     "job": "pnpm --filter @dailytea/scripts job",
     "jobs:status": "pnpm --filter @dailytea/scripts jobs:status",
+    "neon:usage": "pnpm --filter @dailytea/scripts neon:usage",
     "gen:vapid": "pnpm --filter @dailytea/scripts gen:vapid",
     "gen:tokens": "pnpm --filter @dailytea/scripts gen:tokens",
     "deploy:base": "pnpm --filter @dailytea/scripts aws:deploy base",

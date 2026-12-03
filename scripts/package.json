@@ -17,7 +17,8 @@
     "aws:deploy": "tsx aws-deploy.ts",
     "aws:secrets": "tsx aws-secrets.ts",
     "prod": "tsx prod.ts",
-    "jobs:status": "tsx job-status.ts"
+    "jobs:status": "tsx job-status.ts",
+    "neon:usage": "tsx neon-usage.ts"
   },
   "dependencies": {
     "@aws-sdk/client-ssm": "3.1184.0",
