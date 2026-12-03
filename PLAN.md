@@ -58,7 +58,7 @@ Status legend: `[ ]` todo · `[x]` done · `[~]` built but not yet verified live
 
 ## Phase 5 — Web feed
 
-- [x] "Newsroom terminal" theme on Tailwind v4 tokens (dark-first, light mode via `next-themes`, electric-orange accent with darker text variants for AA contrast), Geist + Geist Mono. Components are hand-rolled; the shadcn/ui primitives (sheet, toasts) come in Phase 6 with the nickname sheet and share flow, the first UI that needs them
+- [x] "Newsroom terminal" theme on Tailwind v4 tokens (dark-first, light mode via `next-themes`, electric-orange accent with darker text variants for AA contrast), Geist + Geist Mono. Components are hand-rolled; Phase 6's nickname sheet and share prompt didn't need shadcn/ui either (assumption 71)
 - [x] Core read models (`feed/`): feed query (category / window / sort / keyset cursor / `q` / entity), story detail (coverage, discussion, entities, related by centroid kNN), Top 5 (hot fallback until the Phase 6 picker), feed meta, favicon proxy
 - [x] `/` (header with "Updated …" and search, Top 5 strip, sticky category tabs, window + sort, infinite feed), StoryCard, `/story/[id]` (OpenGraph/Twitter metadata, 308 for merged ids, real 404s), `/about` (how it works, live ranking weights, source health, publisher policy)
 - [x] Skeletons, empty + error states, keyboard shortcuts (`j`/`k`, `/`; `s`/`w` arrive with summaries and sharing in Phase 6), reduced motion, AA contrast in both themes
@@ -68,13 +68,14 @@ Status legend: `[ ]` todo · `[x]` done · `[~]` built but not yet verified live
 
 ## Phase 6 — Summaries, Top 5, sharing
 
-- [ ] `llm/bedrock.ts` (Converse), `llm/openai.ts`; `LLM_PROVIDER` switch
-- [ ] Summaries: modes tldr/simple/why/terms/whatsapp, prompts, zod, cache-first by `(cluster, mode, content_version)`, extractive fallback, pre-generation
-- [ ] Share picker (§6.3): candidates, batched LLM rubric, `share_score`, constraints, stability, `top_picks`
-- [ ] `whatsapp/` formatters (story, digest ≤1500 chars, escaping) + snapshot/length tests; wa.me + `navigator.share`
-- [ ] Nickname sheet (device_id), "Posted it to the group?" flow → `shares`
-- [ ] Postgres fixed-window rate limiter; summary/react/chat limits
-- [ ] Verify: open site → WhatsApp with formatted message in ≤3 taps → commit
+- [~] `llm/bedrock.ts` (Converse), `llm/openai.ts` (Responses API); `LLM_PROVIDER` switch. Built and unit-tested against fake SDK clients; a live check needs AWS or OpenAI credentials (assumption 72)
+- [x] Summaries: modes tldr/simple/why/terms/whatsapp, prompts, zod, cache-first by `(cluster, mode, content_version)`, extractive fallback, pre-generation; smart model with the fast one as backup (assumptions 62–64); `POST /api/story/[id]/summary`
+- [x] Share picker (§6.3): candidates, batched LLM rubric, `share_score`, constraints, stability, `top_picks` (`pnpm job share-picker`; assumptions 65–67). The strip is now "Picked for the group"
+- [x] `whatsapp/` formatters (story, digest ≤1500 chars, escaping) + snapshot/length tests; wa.me + `navigator.share`
+- [x] Nickname sheet (device_id), "Posted it to the group?" flow → `shares` (`POST /api/story/[id]/shared`; cards show "Shared by {nickname} · 2h ago"); `s` / `w` shortcuts
+- [x] Postgres fixed-window rate limiter; summary/react/chat limits (the react and chat routes arrive in Phase 8)
+- [x] E2E (phone + desktop): one tap sends the exact message (share sheet on phones, wa.me on desktop), Yes → nickname → "Shared by", Not yet, Summarize tabs (cached TL;DR, a mode generated on demand), the story page's summary, Copy, `s` / `w`, no sideways pan on phones
+- [x] Verify: open site → WhatsApp with formatted message in ≤3 taps → commit (2026-12-03, dev server on the live DB with Gemini. Phone (Pixel 7 emulation): tap 1 "Send to WhatsApp" opens the share sheet with the 520-character message, tap 2 picks WhatsApp. Desktop: click 1 opens wa.me with the same text. Live picker: 30 candidates scored in one call; 26 summaries pre-generated on the fast model while `gemini-3.8-flash` answered 503s; all five modes generated live)
 
 ## Phase 7 — AWS deploy (needs your go-ahead + Neon URL)
 
@@ -268,3 +269,24 @@ techpulse/
 57. **Relative times render against the server's request time** on first paint (no hydration mismatch) and tick every minute after that; the tooltip shows the absolute IST time.
 58. **`loading.tsx` lives only in the `app/(home)` route group.** A `loading.tsx` above a page makes the page stream, and a streamed page cannot change its status: `notFound()` answered 200 and `permanentRedirect()` could not send a 308. Story and about pages render whole, so they return real 404s and 308s.
 59. **E2E runs a production build** (port 3100) against `TEST_DATABASE_URL`, seeded with four synthetic stories, with `LLM_PROVIDER=mock` and the installed Google Chrome (`PW_CHANNEL=` switches to Playwright's bundled Chromium). Favicon requests are answered in the browser, so the server makes no outbound requests during the tests.
+
+### Summaries, Top 5 and sharing (Phase 6, 2026-12-03)
+
+60. **"≤ 3 taps" counts from the open page.** Every Top 5 card and story card has the share button, so tap 1 is "Send to WhatsApp". On a phone (coarse pointer + Web Share API) it opens the share sheet with the message; tap 2 is WhatsApp and tap 3 picks the group. Elsewhere it opens `https://wa.me/?text=…` (the WhatsApp app or WhatsApp Web). If the share sheet fails (other than the user cancelling it) or a popup blocker refuses `window.open`, the page itself goes to wa.me. The message is built in the browser, inside the tap, from data already on the card: no request can delay it, and the browser keeps the user gesture that `navigator.share` and `window.open` need.
+61. **Message content (SPEC §9).** `{hook}` is the picker's hook, else the cached WhatsApp blurb (≤ 3 lines); the bullets are the first two TL;DR bullets. Any of those lines that only rephrases the headline (≥ 70 % of its content words already in it) is left out, and missing parts are skipped rather than generated during the tap. WhatsApp formatting characters inside outlet text (`*`, `~`, backticks, `_` at word edges) become look-alike characters, so a headline can't bold or strike the rest of the message. The link is the original article (`SHARE_LINK_TARGET=original`, the default) or our story page (`story`).
+62. **LLM calls follow a user's tap or a job, never a page view.** Summaries are generated when someone taps Summarize or a tab, or by the picker's pre-generation. The story page shows cached summaries but never generates on load, so crawlers and link previews cost nothing. The per-device rate limit counts generations only; cache hits are free.
+63. **Summaries fall back from the smart model to the fast one** when the smart model is overloaded (5xx after 3 tries) or out of quota. The extractive "Quick excerpt" is used only when neither answers, a cap is reached or the output stays invalid, and fallbacks are never stored. On 2026-12-03 `gemini-3.8-flash` answered 503 "high demand" all morning, then hit its free-tier daily request quota after ~20 requests (the failed ones counted); all 26 pre-generated summaries came from `gemini-3.5-flash-lite`.
+64. **An overloaded model pauses.** Once its retries all end in 5xx, a model is skipped for 2 min, doubling while it stays overloaded (2, 4, 8, 16, then 30 min) and resetting at its next success. Failed requests count against the daily caps (`llm/usage.ts`), so without the pause a long outage would use up the summary cap on failures.
+65. **Hooks must add to the headline.** The hook sits right under the headline (Top 5 card, WhatsApp message), so the prompt says not to rephrase it: the first live run gave five hooks that restated their headlines. A hook that still does (the test in assumption 61) is dropped, and the previous run's hook is used if it passes. The WhatsApp blurb prompt has the same rule. After the change, 4 of 5 live hooks added a detail; the fifth (67 % overlap) stays.
+66. **Picker rules beyond SPEC §6.3:**
+    - "Similar to a recent share" means cosine ≥ 0.80, or title Jaccard ≥ 0.5 when either story has no vector (lexical mode), against stories shared in the last 3 days.
+    - Stability: a previous pick is replaced only by a candidate that scores ≥ 10 % higher and fits the category limit. A story shared today stays in today's list (pinned), although shared stories are no longer candidates.
+    - The learnable rule (a Research or Dev Tools & Open Source story scoring ≥ 0.5) also keeps the only learnable pick from being replaced by a non-learnable one.
+    - A story missing from the LLM's reply gets a neutral 5/10 rubric. With no LLM at all, `share_score` is the hot percentile alone and the previous hooks are kept.
+    - A `skip_reason` from the LLM excludes the story for that run.
+67. **Pre-generation after each picker run:** TL;DR + WhatsApp blurb for the Top 5, then TL;DR for the 20 hottest stories updated in the last 48 h. Cached ones cost nothing; a cap, quota or missing key stops the run.
+68. **Identity without login:** a random UUID v4 device id in localStorage and the `tp_device` cookie (400 days, SameSite=Lax, Secure on https). The nickname (NFC, control/bidi/zero-width characters removed, at most 24 characters) is asked once, after the first "Yes", and "Skip" is remembered. Both travel as `x-device-id` / `x-nickname` headers, with the cookies as fallback. Nicknames are neither unique nor verified; they only label shares.
+69. **Rate limits** (Postgres, fixed window per IST day) apply per route to device + IP, plus a per-IP total, so clearing storage doesn't reset them: summary 30/150, shared 40/200, chat 20/100, react 120/600 (device/IP). The IP is the leftmost `X-Forwarded-For` entry, which a client can forge; the daily LLM caps stay the hard budget.
+70. **JSON POSTs require `Content-Type: application/json`** (415 otherwise). A cross-site form can't send that type without a CORS preflight, which the API never approves, so the POST routes need no CSRF token.
+71. **No shadcn/ui primitives.** The nickname sheet is a native `<dialog>` (`showModal` gives the focus trap, Escape, top layer and inert background); "Posted it to the group?" is a non-modal bar the page stays usable behind, hidden 2.5 s after an answer. Summarize opens an inline panel with tabs (TL;DR, Simple, Why it matters, Key terms; WAI-ARIA tabs with manual activation) instead of a mode menu: one tap shows the TL;DR, and each other tab generates on first open. AI text is labelled "AI summary · can contain mistakes · read the original"; the fallback is labelled as an excerpt and offers a retry. The WhatsApp blurb is not a tab: it only feeds the share button.
+72. **Bedrock and OpenAI adapters** implement the same `LLMProvider` contract and are unit-tested against fake SDK clients (error mapping, JSON mode, fallbacks, streaming), but not live: that needs AWS or OpenAI credentials. Bedrock asks for JSON through `outputConfig.textFormat` and remembers models that reject it (the schema then goes into the system prompt); OpenAI uses the Responses API.

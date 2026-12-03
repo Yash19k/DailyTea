@@ -150,6 +150,69 @@ describe('generateText', () => {
     expect(row).toMatchObject({ calls: 3, failures: 3 });
   });
 
+  it('skips an overloaded model for a while once its retries run out', async () => {
+    const models: string[] = [];
+    setLLMProvidersForTesting({
+      llm: {
+        name: 'mock',
+        model: (tier) => `scripted-${tier}`,
+        thinking: () => undefined,
+        async generate(req) {
+          models.push(req.model);
+          if (req.model === 'scripted-smart') throw new ProviderError('high demand', 'server', 503);
+          return { text: 'ok', inputTokens: 1, outputTokens: 1 };
+        },
+      },
+    });
+    const smart = () => generateText({ feature: 'chat', tier: 'smart', prompt: 'q', now: NOW });
+    expect((await rejection(smart())).reason).toBe('error');
+    expect(models).toEqual(['scripted-smart', 'scripted-smart', 'scripted-smart']);
+    // The next call fails at once instead of waiting through three more 503s…
+    await rejection(smart());
+    expect(models).toHaveLength(3);
+    // …while the provider's other model still answers.
+    const fast = await generateText({ feature: 'chat', tier: 'fast', prompt: 'q', now: NOW });
+    expect(fast).toMatchObject({ data: 'ok', model: 'scripted-fast' });
+  });
+
+  it('doubles the pause while the model stays overloaded, and forgets it once it answers', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      let overloaded = true;
+      const { provider, requests } = scripted(['ok']);
+      setLLMProvidersForTesting({
+        llm: {
+          ...provider,
+          generate: async (req) => {
+            if (!overloaded) return provider.generate(req);
+            requests.push(req);
+            throw new ProviderError('high demand', 'server', 503);
+          },
+        },
+      });
+      const MIN = 60_000;
+      /** Provider requests made by one call, `afterMs` from the previous one. */
+      const triesAfter = async (afterMs: number) => {
+        vi.setSystemTime(Date.now() + afterMs);
+        const before = requests.length;
+        await generateText({ feature: 'chat', prompt: 'q', now: NOW }).catch(() => undefined);
+        return requests.length - before;
+      };
+      expect(await triesAfter(0)).toBe(3); // overloaded: 2 min pause
+      expect(await triesAfter(2 * MIN + 1_000)).toBe(3); // still: 4 min
+      expect(await triesAfter(2 * MIN + 1_000)).toBe(0);
+      expect(await triesAfter(2 * MIN)).toBe(3); // still: 8 min
+      expect(await triesAfter(4 * MIN)).toBe(0);
+      overloaded = false;
+      expect(await triesAfter(4 * MIN + 1_000)).toBe(1); // answers again
+      overloaded = true;
+      expect(await triesAfter(0)).toBe(3); // back to a 2 min pause
+      expect(await triesAfter(2 * MIN + 1_000)).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('waits as long as the provider asks before retrying a per-minute limit', async () => {
     const { provider, requests } = scripted([
       new ProviderError('per-minute limit', 'rate_limit', 429, 10_000),

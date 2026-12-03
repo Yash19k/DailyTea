@@ -6,6 +6,7 @@ import {
   extractEntities,
   jaccard,
   normalizeEntities,
+  restatesHeadline,
   sharedEntityCount,
   titleTokens,
   titleWords,
@@ -80,6 +81,31 @@ describe('jaccard', () => {
     expect(jaccard(new Set(['a', 'b']), new Set(['b', 'c']))).toBeCloseTo(1 / 3);
     expect(jaccard(new Set(['a']), new Set(['a']))).toBe(1);
     expect(jaccard(new Set(), new Set())).toBe(0);
+  });
+});
+
+describe('restatesHeadline', () => {
+  const headline = 'Gemini 4 Live adds live translation for 70 languages';
+
+  it('flags lines made of the headline’s own words', () => {
+    expect(restatesHeadline('Gemini 4 Live now translates 70 languages live.', headline)).toBe(
+      true,
+    );
+    // One new word in eight is still a rephrasing.
+    expect(
+      restatesHeadline('Gemini 4 Live adds live translation for 70 languages in India', headline),
+    ).toBe(true);
+  });
+
+  it('keeps lines that add something', () => {
+    expect(restatesHeadline('Works offline on Pixel phones, even in airplane mode', headline)).toBe(
+      false,
+    );
+    expect(restatesHeadline('Gemini now speaks Tamil and Bengali, offline', headline)).toBe(false);
+  });
+
+  it('never flags a line without content words', () => {
+    expect(restatesHeadline('Wow.', headline)).toBe(false);
   });
 });
 

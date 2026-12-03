@@ -5,6 +5,7 @@ import { runIngestAll, summarizeIngest } from './ingest';
 import { processAll } from './process';
 import { runRank, summarizeRank } from './rank';
 import type { JobStats } from './runner';
+import { runSharePicker, summarizeSharePicker } from './share-picker';
 
 /**
  * Named jobs for `pnpm job <name>`, admin "run now" buttons and Lambda handlers.
@@ -45,6 +46,11 @@ export const JOBS = {
     description: 'Merge duplicate clusters, then hot scores, why-hot chips, breaking alert',
     run: (now) => runRank({ now }),
     stats: summarizeRank,
+  }),
+  'share-picker': job({
+    description: 'Pick the Top 5 to share (LLM rubric) and pre-generate their summaries',
+    run: (now) => runSharePicker({ now }),
+    stats: summarizeSharePicker,
   }),
   merge: job({
     description: 'Check every cluster in the 72 h window for duplicates and merge them',

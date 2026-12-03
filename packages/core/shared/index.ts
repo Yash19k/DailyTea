@@ -4,3 +4,6 @@ export * from './domain';
 export * from './time';
 export * from './format';
 export * from './feed';
+export * from './identity';
+export * from './summary';
+export * from './whatsapp';

@@ -3,16 +3,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from 'next-themes';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-
-export type ShareLinkTarget = 'original' | 'story';
-
-interface SiteConfig {
-  /** Which link "Copy link" (and later the share button) uses: SHARE_LINK_TARGET. */
-  shareLinkTarget: ShareLinkTarget;
-}
-
-const SiteConfigContext = createContext<SiteConfig>({ shareLinkTarget: 'original' });
-export const useSiteConfig = (): SiteConfig => useContext(SiteConfigContext);
+import { ShareFlowProvider } from './share-flow';
+import { SiteConfigContext, type ShareLinkTarget } from './site-config';
 
 /**
  * "Now" for relative times. It starts at the server's render time, so the server HTML and
@@ -38,10 +30,12 @@ function NowProvider({ renderedAt, children }: { renderedAt: number; children: R
 export function Providers({
   renderedAt,
   shareLinkTarget,
+  siteUrl,
   children,
 }: {
   renderedAt: number;
   shareLinkTarget: ShareLinkTarget;
+  siteUrl: string;
   children: ReactNode;
 }) {
   const [queryClient] = useState(
@@ -52,7 +46,12 @@ export function Providers({
         },
       }),
   );
-  const config = useMemo(() => ({ shareLinkTarget }), [shareLinkTarget]);
+  const config = useMemo(() => ({ shareLinkTarget, siteUrl }), [shareLinkTarget, siteUrl]);
+  // Parent effects run after their children's: once this is set, every handler (and the
+  // keyboard shortcuts) is attached. End-to-end tests wait for it.
+  useEffect(() => {
+    document.documentElement.dataset.hydrated = 'true';
+  }, []);
   return (
     <ThemeProvider
       attribute="class"
@@ -62,7 +61,9 @@ export function Providers({
     >
       <QueryClientProvider client={queryClient}>
         <SiteConfigContext.Provider value={config}>
-          <NowProvider renderedAt={renderedAt}>{children}</NowProvider>
+          <NowProvider renderedAt={renderedAt}>
+            <ShareFlowProvider>{children}</ShareFlowProvider>
+          </NowProvider>
         </SiteConfigContext.Provider>
       </QueryClientProvider>
     </ThemeProvider>

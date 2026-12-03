@@ -1,6 +1,6 @@
 import { getStory, isStoryId, type StoryLookup } from '@techpulse/core/feed';
 import { CATEGORY_SHORT, type StoryDetail, type StorySource } from '@techpulse/core/shared';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Copy, MessageCircle } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound, permanentRedirect } from 'next/navigation';
@@ -8,7 +8,9 @@ import { cache } from 'react';
 import { CopyLinkButton } from '@/components/copy-link-button';
 import { ExternalLink } from '@/components/external-link';
 import { HotMeter } from '@/components/hot-meter';
+import { ShareButton, SharedNote } from '@/components/share-buttons';
 import { StoryCard } from '@/components/story-card';
+import { SummaryPanel } from '@/components/summary-panel';
 import { TimeAgo } from '@/components/time-ago';
 import { WhyHotChips } from '@/components/why-hot';
 import { categoryHref, entityHref, faviconSrc, storyPath } from '@/lib/links';
@@ -117,12 +119,36 @@ export default async function StoryPage({ params }: Params) {
             Read on {outletName}
           </ExternalLink>
         )}
+        <ShareButton
+          story={s}
+          channel="whatsapp"
+          className="min-h-10 rounded-md border border-border bg-surface px-3 text-sm hover:bg-surface-2"
+        >
+          <MessageCircle aria-hidden className="size-4" />
+          Send to WhatsApp
+        </ShareButton>
+        <ShareButton
+          story={s}
+          channel="copy"
+          className="min-h-10 rounded-md border border-border bg-surface px-3 text-sm hover:bg-surface-2"
+        >
+          <Copy aria-hidden className="size-4" />
+          Copy message
+        </ShareButton>
         <CopyLinkButton
           storyId={s.id}
           url={s.url}
           className="min-h-10 border border-border bg-surface px-3 text-sm"
         />
       </div>
+      <SharedNote id={s.id} server={s.lastShared} className="mt-2 text-xs" />
+
+      <section aria-labelledby="summary-title" className="mt-8">
+        <h2 id="summary-title" className="text-sm font-semibold tracking-wide uppercase">
+          AI summary
+        </h2>
+        <SummaryPanel storyId={s.id} url={s.url} initial={s.summaries} className="mt-3" />
+      </section>
 
       <section aria-labelledby="coverage-title" className="mt-9">
         <h2 id="coverage-title" className="text-sm font-semibold tracking-wide uppercase">

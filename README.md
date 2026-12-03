@@ -50,6 +50,8 @@ pnpm calibrate:clusters         # check clustering on live data (see CLAUDE.md "
 
 AI features use Google Gemini by default: create a free API key in
 [Google AI Studio](https://aistudio.google.com/apikey) and set `GEMINI_API_KEY` in `.env.local`.
+`LLM_PROVIDER=bedrock` (Amazon Bedrock, with your AWS credentials) or `LLM_PROVIDER=openai`
+(`OPENAI_API_KEY`) switches providers.
 Without a key everything still runs: stories are grouped by headline similarity, keep their
 source's category, and entities come from a built-in list. Every LLM call has a daily cap
 (`LLM_DAILY_CALL_CAP` plus per-feature caps) so a bug can't run up a bill.
@@ -78,11 +80,11 @@ The weights were tuned on live data (PLAN.md assumption 37). They are stored in 
 
 `pnpm dev` serves the site at http://localhost:3000 (`pnpm build && pnpm start` for a production build).
 
-- **`/`**: the Top 5 strip, then the feed. Category tabs, a time window (6h / 24h / 7d) and a sort (hot / new / most covered) live in the URL, so every view can be linked. Search looks back 7 days. On a desktop, `j` / `k` move between stories and `/` jumps to search.
+- **`/`**: the Top 5 strip, then the feed. Category tabs, a time window (6h / 24h / 7d) and a sort (hot / new / most covered) live in the URL, so every view can be linked. Search looks back 7 days. On a desktop, `j` / `k` move between stories, `/` jumps to search, and `s` / `w` summarize or share the story in focus.
 - **`/story/<id>`**: one story with every outlet that covered it, the discussion links (HN, Lobsters, Bluesky), its tags and related stories. Links to stories that were later merged redirect to the surviving story.
 - **`/about`**: how the pipeline and ranking work (with the live weights), the health of every source, and the rules for publishers.
 
-The site shows headlines, outlets, short feed excerpts (≤ 30 words) and outlet favicons, and always links to the original article. It never shows article text or publisher images. The JSON API behind it is `GET /api/feed`, `/api/story/<id>` and `/api/top5`; errors look like `{ "error": { "code": "…", "message": "…" } }`.
+The site shows headlines, outlets, short feed excerpts (≤ 30 words) and outlet favicons, and always links to the original article. It never shows article text or publisher images. The JSON API behind it is `GET /api/feed`, `/api/story/<id>` and `/api/top5`, plus `POST /api/story/<id>/summary` and `/api/story/<id>/shared`; errors look like `{ "error": { "code": "…", "message": "…" } }`.
 
 ```bash
 pnpm test:e2e                   # Playwright: production build on a seeded test DB, LLM mocked
@@ -92,6 +94,18 @@ The end-to-end tests wipe and seed `TEST_DATABASE_URL` (local only), build the a
 on port 3100. They use your installed Google Chrome; run with `PW_CHANNEL=` to use Playwright's own
 Chromium instead (`pnpm --filter @techpulse/web exec playwright install chromium` first).
 On a phone profile, Lighthouse scores the home page 98 for performance and 100 for accessibility.
+
+### Summaries and sharing
+
+- **Summarize** opens a panel under the story with four AI summaries: TL;DR (three bullets and a bottom line), Simple (for first-years), Why it matters, and Key terms. Each is written once per version of the story and then cached; the hottest stories have their TL;DR ready before anyone asks. Without an LLM, or once the daily cap is used up, the panel shows a short excerpt of the article instead, labelled as such.
+- **Top 5 to share today** is picked every hour from 08:00 to 23:00 IST. An LLM rates the 30 hottest stories for the group (new? does it matter? will it start a discussion? does it fit the group?) and writes a one-line hook; the pick mixes that with the hot meter. It takes at most two stories per category, includes a research or dev-tools story when there is a good one, skips anything close to what the group shared in the last 3 days, and only changes when a new story is clearly better.
+- **Send to WhatsApp** builds the message on the spot (headline, hook, two TL;DR bullets, the link and how many sources cover it) and opens the phone's share sheet, or WhatsApp Web on a computer: one tap, then pick WhatsApp and the group. **Copy** puts the same message on the clipboard. Then the site asks "Posted it to the group?". A "Yes" records the share (it asks once for a nickname; there are no accounts), so the card shows "Shared by Riya · 2h ago" and the picker leaves the story out for a week.
+
+```bash
+pnpm job share-picker           # pick today's Top 5 and pre-generate their summaries
+```
+
+`LLM_MODEL_SMART` writes the summaries; while it is overloaded or out of quota, `LLM_MODEL_FAST` takes over. Each device gets 30 new AI summaries a day (cached ones are free). With `SHARE_LINK_TARGET=story`, shared links point to the TechPulse story page instead of the original article.
 
 ## Documentation
 

@@ -4,3 +4,4 @@ export * from './process';
 export * from './registry';
 export * from './engagement';
 export * from './rank';
+export * from './share-picker';

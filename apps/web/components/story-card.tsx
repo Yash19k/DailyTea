@@ -2,17 +2,16 @@ import { CATEGORY_SHORT, CATEGORY_SLUGS, type StoryCardData } from '@techpulse/c
 import Link from 'next/link';
 import { categoryHref, storyPath } from '@/lib/links';
 import { cn } from '@/lib/utils';
-import { CopyLinkButton } from './copy-link-button';
-import { ExternalLink } from './external-link';
 import { FaviconStack } from './favicon-stack';
 import { FilterLink } from './filter-link';
 import { HotMeter } from './hot-meter';
+import { StoryActions } from './share-buttons';
 import { TimeAgo } from './time-ago';
 import { WhyHotChips } from './why-hot';
 
 /**
  * One story in the feed (SPEC §8.2): outlets, headline, outlet · time · category, why-hot
- * chips, the hot meter, and actions. Summarize and WhatsApp arrive in Phase 6.
+ * chips, the hot meter, and actions (Summarize, WhatsApp, Copy, Original).
  */
 export function StoryCard({ story, className }: { story: StoryCardData; className?: string }) {
   const titleId = `story-${story.id}`;
@@ -57,17 +56,7 @@ export function StoryCard({ story, className }: { story: StoryCardData; classNam
         </div>
       )}
 
-      <div className="mt-2 -mb-1 flex items-center gap-1">
-        {story.url && (
-          <ExternalLink
-            href={story.url}
-            className="min-h-8 rounded-md px-2 text-xs text-muted hover:bg-surface-2 hover:text-fg"
-          >
-            Original
-          </ExternalLink>
-        )}
-        <CopyLinkButton storyId={story.id} url={story.url} />
-      </div>
+      <StoryActions story={story} />
     </article>
   );
 }

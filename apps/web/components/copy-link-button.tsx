@@ -4,7 +4,7 @@ import { Check, Link2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { storyPath } from '@/lib/links';
 import { cn } from '@/lib/utils';
-import { useSiteConfig } from './providers';
+import { useSiteConfig } from './site-config';
 
 /** Copies the original article's link (or the story page's, per SHARE_LINK_TARGET). */
 export function CopyLinkButton({

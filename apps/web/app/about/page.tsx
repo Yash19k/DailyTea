@@ -112,7 +112,7 @@ export default async function AboutPage() {
             , matching what the group cares about. Promotional stories are halved.
           </Term>
         </ul>
-        <pre className="mt-4 overflow-x-auto rounded-lg border border-border bg-surface p-3 font-mono text-xs leading-relaxed text-muted">
+        <pre className="relative mt-4 overflow-x-auto rounded-lg border border-border bg-surface p-3 font-mono text-xs leading-relaxed text-muted">
           {`raw = ${weights.coverage}·ln(outlets) + ${weights.engagement}·engagement
     + ${weights.authority}·(authority − 1) + ${weights.momentum}·ln(1 + new outlets in 2 h)
 hot = max(0, raw) × topic × promo / (age_hours + 2)^${weights.gravity}`}

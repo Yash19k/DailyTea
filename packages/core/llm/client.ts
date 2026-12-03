@@ -4,9 +4,11 @@ import type { LLMFeature } from '../settings';
 import { backoffDelay, chunk, sleep } from '../util/concurrency';
 import { errorSummary, LLMUnavailableError } from '../util/errors';
 import { getLogger } from '../util/logger';
+import { createBedrockProvider } from './bedrock';
 import { createGeminiEmbedder, createGeminiProvider } from './gemini';
 import { parseJsonReply, toProviderSchema } from './json';
 import { createMockEmbedder, createMockProvider } from './mock';
+import { createOpenAIEmbedder, createOpenAIProvider } from './openai';
 import {
   ProviderError,
   type ChatMessage,
@@ -31,6 +33,13 @@ const MAX_TRIES = 3;
 const MAX_RETRY_AFTER_MS = 65_000;
 const RATE_LIMIT_COOLDOWN_MS = 5 * 60_000;
 const QUOTA_COOLDOWN_MS = 30 * 60_000;
+/**
+ * An overloaded model (5xx after every retry) is skipped for a while, so callers fall back
+ * fast. The pause doubles while it stays overloaded (2, 4, 8, 16, 30 min): failed calls
+ * count against the daily caps too.
+ */
+const SERVER_COOLDOWN_MS = 2 * 60_000;
+const MAX_SERVER_COOLDOWN_MS = 30 * 60_000;
 const AUTH_COOLDOWN_MS = 60 * 60_000;
 const EMBED_TEXT_MAX_CHARS = 2_000;
 
@@ -45,6 +54,8 @@ let embedCached: EmbeddingProvider | null | undefined;
  * per model (`gemini:gemini-embedding-2`), so a busy embedder doesn't block classification.
  */
 const cooldownUntil = new Map<string, number>();
+/** Overload cooldowns in a row per model, until it answers again. */
+const overloadStreak = new Map<string, number>();
 const modelKey = (name: ProviderName, model: string) => `${name}:${model}`;
 /** Recent embedding requests per model (real time), for `maxPerMinute` pacing. */
 const embedLog = new Map<string, Array<{ at: number; texts: number }>>();
@@ -57,12 +68,18 @@ export function getLLMProvider(): LLMProvider | null {
     case 'gemini':
       llmCached = env.GEMINI_API_KEY ? createGeminiProvider(env, env.GEMINI_API_KEY) : null;
       break;
+    case 'openai':
+      llmCached = env.OPENAI_API_KEY ? createOpenAIProvider(env, env.OPENAI_API_KEY) : null;
+      break;
+    case 'bedrock':
+      // Credentials come from the AWS default chain when the first request is made.
+      llmCached = createBedrockProvider(env);
+      break;
     case 'mock':
       llmCached = createMockProvider();
       break;
     default:
-      // 'none', and providers whose adapters are not configured.
-      llmCached = null;
+      llmCached = null; // 'none'
   }
   return llmCached;
 }
@@ -75,6 +92,9 @@ export function getEmbeddingProvider(): EmbeddingProvider | null {
   switch (choice) {
     case 'gemini':
       embedCached = env.GEMINI_API_KEY ? createGeminiEmbedder(env, env.GEMINI_API_KEY) : null;
+      break;
+    case 'openai':
+      embedCached = env.OPENAI_API_KEY ? createOpenAIEmbedder(env, env.OPENAI_API_KEY) : null;
       break;
     case 'mock':
       embedCached = createMockEmbedder(env.EMBEDDING_DIM);
@@ -98,6 +118,7 @@ export function setLLMProvidersForTesting(p: {
 export function resetLLMProviders(): void {
   llmOverride = embedOverride = llmCached = embedCached = undefined;
   cooldownUntil.clear();
+  overloadStreak.clear();
   embedLog.clear();
 }
 
@@ -141,7 +162,7 @@ function assertNotCoolingDown(name: ProviderName, model: string): void {
   if (until > Date.now()) {
     throw new LLMUnavailableError(
       'quota',
-      `${name} (${model}) is cooling down after quota/rate-limit errors until ${new Date(until).toISOString()}`,
+      `${name} (${model}) is cooling down after rate-limit, quota or overload errors until ${new Date(until).toISOString()}`,
     );
   }
 }
@@ -154,6 +175,12 @@ function toUnavailable(name: ProviderName, model: string, err: ProviderError): L
     cooldownUntil.set(key, Date.now() + wait);
   }
   if (err.kind === 'auth') cooldownUntil.set(name, Date.now() + AUTH_COOLDOWN_MS);
+  if (err.kind === 'server') {
+    const streak = (overloadStreak.get(key) ?? 0) + 1;
+    overloadStreak.set(key, streak);
+    const wait = Math.min(SERVER_COOLDOWN_MS * 2 ** (streak - 1), MAX_SERVER_COOLDOWN_MS);
+    cooldownUntil.set(key, Date.now() + wait);
+  }
   const reason = err.kind === 'quota' || err.kind === 'rate_limit' ? 'quota' : 'error';
   return new LLMUnavailableError(reason, err.message, err);
 }
@@ -173,6 +200,7 @@ async function withRetries<T extends { inputTokens: number }>(
     await assertWithinCaps(feature, now);
     try {
       const res = await run();
+      overloadStreak.delete(modelKey(provider.name, model));
       await recordUsage({
         feature,
         provider: provider.name,
@@ -208,7 +236,11 @@ async function withRetries<T extends { inputTokens: number }>(
 function requireLLM(): LLMProvider {
   const provider = getLLMProvider();
   if (!provider) {
-    throw new LLMUnavailableError('no_provider', 'No LLM provider configured (set GEMINI_API_KEY)');
+    const { LLM_PROVIDER } = getEnv();
+    throw new LLMUnavailableError(
+      'no_provider',
+      `No LLM provider configured (LLM_PROVIDER=${LLM_PROVIDER}; set its API key)`,
+    );
   }
   return provider;
 }

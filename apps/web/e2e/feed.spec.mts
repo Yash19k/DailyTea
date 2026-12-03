@@ -1,14 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
+import { gotoReady, stubFavicons } from './helpers.mjs';
 import { E2E_STORIES } from './stories.mjs';
 
-// Icons would make the server fetch from Google: answer them in the browser instead.
 test.beforeEach(async ({ page }) => {
-  await page.route('**/api/favicon**', (route) =>
-    route.fulfill({
-      contentType: 'image/svg+xml',
-      body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>',
-    }),
-  );
+  await stubFavicons(page);
 });
 
 const feed = (page: Page) => page.locator('#feed');
@@ -103,11 +98,26 @@ test('unknown stories answer 404', async ({ page }) => {
 
 test('keyboard: j moves between stories, / focuses search', async ({ page, isMobile }) => {
   test.skip(isMobile, 'desktop shortcuts');
-  await page.goto('/');
+  await gotoReady(page, '/');
   await page.keyboard.press('j');
   await expect(page.locator('[data-card-link]').first()).toBeFocused();
   await page.keyboard.press('j');
   await expect(page.locator('[data-card-link]').nth(1)).toBeFocused();
   await page.keyboard.press('/');
   await expect(page.getByRole('searchbox', { name: 'Search stories' })).toBeFocused();
+});
+
+test('phones cannot pan the page sideways', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phone layout');
+  await gotoReady(page, '/');
+  // Hidden text inside the Top 5 scroller once widened the page to ~1,200 px; Chrome
+  // then grew the layout viewport as soon as the page scrolled.
+  await page.evaluate(() => window.scrollTo(0, 400));
+  const width = page.viewportSize()!.width;
+  expect(
+    await page.evaluate(() => ({
+      inner: window.innerWidth,
+      scroll: document.documentElement.scrollWidth,
+    })),
+  ).toEqual({ inner: width, scroll: width });
 });

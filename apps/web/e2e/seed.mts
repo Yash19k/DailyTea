@@ -1,11 +1,12 @@
-import { closeDb, clusters, getDb, runMigrations } from '@techpulse/core/db';
+import { closeDb, clusters, getDb, runMigrations, summaries, topPicks } from '@techpulse/core/db';
 import { refreshCluster } from '@techpulse/core/pipeline';
 import type { Category } from '@techpulse/core/shared';
 import { addArticle, addCluster, addSource, resetDb } from '@techpulse/core/test';
 import { eq } from 'drizzle-orm';
-import { E2E_STORIES } from './stories.mjs';
+import { E2E_DOTS_TLDR, E2E_HOOKS, E2E_STORIES, type E2EStory } from './stories.mjs';
 
 interface StorySeed {
+  key: E2EStory;
   title: string;
   category: Category;
   hoursOld: number;
@@ -16,6 +17,7 @@ interface StorySeed {
 
 const SEEDS: StorySeed[] = [
   {
+    key: 'dots',
     title: E2E_STORIES.dots,
     category: 'AI & LLMs',
     hoursOld: 3,
@@ -28,6 +30,7 @@ const SEEDS: StorySeed[] = [
     ],
   },
   {
+    key: 'breach',
     title: E2E_STORIES.breach,
     category: 'Security',
     hoursOld: 5,
@@ -39,6 +42,7 @@ const SEEDS: StorySeed[] = [
     ],
   },
   {
+    key: 'model',
     title: E2E_STORIES.model,
     category: 'Research',
     hoursOld: 8,
@@ -47,6 +51,7 @@ const SEEDS: StorySeed[] = [
     outlets: [{ name: 'arXiv', domain: 'arxiv.org', title: E2E_STORIES.model }],
   },
   {
+    key: 'graviton',
     title: E2E_STORIES.graviton,
     category: 'Cloud & AWS',
     hoursOld: 10,
@@ -62,6 +67,7 @@ export async function seedE2E(databaseUrl: string): Promise<void> {
   const now = Date.now();
   const hoursAgo = (h: number) => new Date(now - h * 3_600_000);
   const source = await addSource({ slug: 'e2e-wire', name: 'E2E Wire' });
+  const ids = new Map<E2EStory, string>();
 
   for (const s of SEEDS) {
     const at = hoursAgo(s.hoursOld);
@@ -89,8 +95,53 @@ export async function seedE2E(databaseUrl: string): Promise<void> {
     await getDb().transaction((tx) => refreshCluster(tx, cluster.id, at));
     await getDb()
       .update(clusters)
-      .set({ hotScore: s.hot / 100, hotDisplay: s.hot, whyHot: s.whyHot })
+      .set({
+        hotScore: s.hot / 100,
+        hotDisplay: s.hot,
+        whyHot: s.whyHot,
+        shareHook: E2E_HOOKS[s.key],
+      })
       .where(eq(clusters.id, cluster.id));
+    ids.set(s.key, cluster.id);
   }
+
+  // Today's Top 5 as the share picker would save it (a minute ago, so it is "today").
+  const snapshotAt = new Date(now - 60_000);
+  await getDb()
+    .insert(topPicks)
+    .values(
+      SEEDS.map((s, i) => ({
+        snapshotAt,
+        rank: i + 1,
+        clusterId: ids.get(s.key)!,
+        shareScore: s.hot / 100,
+        hook: E2E_HOOKS[s.key],
+        rubric: {
+          novelty: 7,
+          impact: 7,
+          talkability: 7,
+          relevance: 7,
+          skipReason: null,
+          llm: true,
+        },
+      })),
+    );
+
+  // A cached TL;DR for Dots: the share message takes its first two bullets.
+  const dotsId = ids.get('dots')!;
+  const [dots] = await getDb()
+    .select({ version: clusters.contentVersion })
+    .from(clusters)
+    .where(eq(clusters.id, dotsId));
+  await getDb()
+    .insert(summaries)
+    .values({
+      clusterId: dotsId,
+      mode: 'tldr',
+      content: { basis: 'articles', data: E2E_DOTS_TLDR },
+      model: 'e2e-seed',
+      contentVersion: dots!.version,
+      createdAt: new Date(now - 120_000),
+    });
   await closeDb();
 }

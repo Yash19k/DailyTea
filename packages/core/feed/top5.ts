@@ -1,40 +1,21 @@
 import { sql } from 'drizzle-orm';
 import { getDb } from '../db/client';
+import { istDateString, startOfZonedDay, type StoryCardData, type Top5 } from '../shared';
+import { lastSharesOf } from '../group/shares';
 import {
-  istDateString,
-  startOfZonedDay,
-  type StoryCardData,
-  type Top5,
-  type TopPick,
-} from '../shared';
+  SHARE_CANDIDATE_HOURS,
+  SHARE_PICKS,
+  SHARE_RULES,
+  SHARED_COOLDOWN_DAYS,
+} from '../ranking/share-picker';
 import { cardsById, selectCards, STORY_AT, toCard } from './cards';
 
-export const TOP5_SIZE = 5;
-/** SPEC §6.3 candidate rules, used for the fallback before the share picker has run today. */
-const CANDIDATE_HOURS = 36;
-const SHARED_COOLDOWN_DAYS = 7;
-const MAX_PER_CATEGORY = 2;
+export const TOP5_SIZE = SHARE_PICKS;
+// SPEC §6.3 candidate rules, used for the fallback before the share picker has run today.
+const CANDIDATE_HOURS = SHARE_CANDIDATE_HOURS;
+const MAX_PER_CATEGORY = SHARE_RULES.maxPerCategory;
 
 type PickRow = { cluster_id: string; rank: number; hook: string | null };
-type ShareRow = { cluster_id: string; nickname: string | null; shared_at: Date | string };
-
-async function lastShares(ids: readonly string[]): Promise<Map<string, TopPick['lastShared']>> {
-  if (ids.length === 0) return new Map();
-  const { rows } = await getDb().execute<ShareRow>(sql`
-    select distinct on (cluster_id) cluster_id::text as cluster_id, nickname, shared_at
-    from shares
-    where cluster_id::text in (select jsonb_array_elements_text(${JSON.stringify(ids)}::jsonb))
-    order by cluster_id, shared_at desc`);
-  return new Map(
-    rows.map((r) => [
-      r.cluster_id,
-      {
-        nickname: r.nickname,
-        at: (r.shared_at instanceof Date ? r.shared_at : new Date(r.shared_at)).toISOString(),
-      },
-    ]),
-  );
-}
 
 /** Hottest eligible stories, at most two per category (the picker without the LLM). */
 async function hotFallback(now: Date): Promise<Array<{ story: StoryCardData; hook: null }>> {
@@ -86,7 +67,7 @@ export async function getTop5(now: Date = new Date()): Promise<Top5> {
     entries = await hotFallback(now);
   }
 
-  const shared = await lastShares(entries.map((e) => e.story.id));
+  const shared = await lastSharesOf(entries.map((e) => e.story.id));
   return {
     picks: entries.map((e, i) => ({
       rank: i + 1,

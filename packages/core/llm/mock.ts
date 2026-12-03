@@ -37,6 +37,41 @@ export function itemsFromPrompt(req: ProviderRequest): Array<Record<string, unkn
   }
 }
 
+const lastUserText = (req: ProviderRequest): string =>
+  [...req.messages].reverse().find((m) => m.role === 'user')?.text ?? '';
+
+/** Deterministic summaries built from the story title (`<mode>` and `Story:` lines). */
+function mockSummary(req: ProviderRequest): unknown {
+  const text = lastUserText(req);
+  const mode = /<mode>(\w+)<\/mode>/.exec(text)?.[1] ?? 'tldr';
+  const title = /^Story: (.*)$/m.exec(text)?.[1]?.trim() ?? 'This story';
+  const term = title
+    .split(/[^\p{L}\p{N}-]+/u)
+    .filter((w) => w.length >= 4)
+    .sort((a, b) => b.length - a.length)[0];
+  switch (mode) {
+    case 'simple':
+      return { text: `${title}. This is a mock explanation for tests and keyless runs.` };
+    case 'why':
+      return {
+        industry: 'Mock: why it matters for the industry.',
+        developers: 'Mock: why it matters for developers and students.',
+        watch_next: 'Mock: what to watch next.',
+      };
+    case 'terms':
+      return {
+        terms: term ? [{ term, definition: 'A word from the headline (mock definition).' }] : [],
+      };
+    case 'whatsapp':
+      return { lines: [title, 'A mock blurb line for tests.'] };
+    default:
+      return {
+        bullets: [`${title}.`, 'Mock bullet two for tests.', 'Mock bullet three for tests.'],
+        bottom_line: 'Mock bottom line.',
+      };
+  }
+}
+
 const DEFAULTS: Record<string, MockResponder> = {
   classify: (req) =>
     itemsFromPrompt(req).map((item) => ({
@@ -47,6 +82,20 @@ const DEFAULTS: Record<string, MockResponder> = {
       is_tech_relevant: true,
       is_promotional: false,
       low_signal: false,
+    })),
+  summary: mockSummary,
+  share: (req) =>
+    itemsFromPrompt(req).map((item) => ({
+      id: String(item.id),
+      novelty: 7,
+      impact: 6,
+      talkability: 7,
+      relevance: 8,
+      hook: String(item.title ?? '')
+        .split(/\s+/)
+        .slice(0, 10)
+        .join(' '),
+      skip_reason: null,
     })),
 };
 

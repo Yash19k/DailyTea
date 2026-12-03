@@ -5,6 +5,7 @@
  */
 import { categoryFromSlug, type Category } from './categories';
 import type { EngagementPoint } from './domain';
+import type { AiSummary } from './summary';
 
 export const FEED_WINDOWS = ['6h', '24h', '7d'] as const;
 export type FeedWindow = (typeof FEED_WINDOWS)[number];
@@ -61,6 +62,21 @@ export interface StoryCardData {
   outlet: string;
   outletDomain: string;
   excerpt: string | null;
+  /** What the share button adds to the headline and link (SPEC §9), when it exists yet. */
+  share: StoryShare;
+}
+
+export interface StoryShare {
+  /** The share picker's hook, else the cached WhatsApp blurb. */
+  hook: string | null;
+  /** The first two cached TL;DR bullets. */
+  bullets: string[];
+}
+
+/** The latest "Posted it to the group" record of a story. */
+export interface LastShared {
+  nickname: string | null;
+  at: string;
 }
 
 export interface FeedPage {
@@ -99,6 +115,9 @@ export interface StoryDetail extends StoryCardData {
   /** Engagement/coverage snapshots from the refresh job, oldest first (≤ 12). */
   history: EngagementPoint[];
   related: StoryCardData[];
+  /** Summaries cached for the current content version, so the page can show them at once. */
+  summaries: AiSummary[];
+  lastShared: LastShared | null;
 }
 
 export interface TopPick {
@@ -106,7 +125,7 @@ export interface TopPick {
   story: StoryCardData;
   hook: string | null;
   /** The most recent "posted it to the group" record. */
-  lastShared: { nickname: string | null; at: string } | null;
+  lastShared: LastShared | null;
 }
 
 export interface Top5 {

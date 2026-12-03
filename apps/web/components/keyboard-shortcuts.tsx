@@ -10,9 +10,12 @@ function typingIn(target: EventTarget | null): boolean {
   return target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName);
 }
 
+/** Card buttons the letter keys press on the focused story. */
+const ACTIONS: Record<string, string> = { s: 'summarize', w: 'whatsapp' };
+
 /**
  * Desktop shortcuts (SPEC §8.1): `j` / `k` move between stories (Enter opens one), `/`
- * focuses search. `s` (summarize) and `w` (WhatsApp) arrive with those actions in Phase 6.
+ * focuses search, `s` summarizes and `w` shares the focused story to WhatsApp.
  */
 export function KeyboardShortcuts() {
   useEffect(() => {
@@ -23,6 +26,16 @@ export function KeyboardShortcuts() {
         if (search) {
           e.preventDefault();
           search.focus();
+        }
+        return;
+      }
+      const action = ACTIONS[e.key];
+      if (action) {
+        const card = document.activeElement?.closest(CARD);
+        const button = card?.querySelector<HTMLElement>(`[data-action="${action}"]`);
+        if (button) {
+          e.preventDefault();
+          button.click(); // a key press is a user gesture: WhatsApp may open from here
         }
         return;
       }

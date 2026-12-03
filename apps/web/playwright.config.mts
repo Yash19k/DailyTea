@@ -40,6 +40,7 @@ export default defineConfig({
       GEMINI_API_KEY: '',
       OPENAI_API_KEY: '',
       SITE_URL: `http://localhost:${PORT}`,
+      SHARE_LINK_TARGET: 'original',
       LOG_LEVEL: 'warn',
     },
   },

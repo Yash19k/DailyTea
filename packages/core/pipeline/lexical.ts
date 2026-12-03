@@ -110,6 +110,16 @@ export function jaccard<T>(a: ReadonlySet<T>, b: ReadonlySet<T>): number {
   return inter / (a.size + b.size - inter);
 }
 
+/**
+ * True when a line only rephrases the headline: ≥ 70 % of its content words are already in
+ * it. Share hooks and blurb lines go right under the headline, so those add nothing.
+ */
+export function restatesHeadline(line: string, headline: string): boolean {
+  const own = titleTokens(line);
+  if (own.size === 0) return false;
+  return intersectionSize(own, titleTokens(headline)) / own.size >= 0.7;
+}
+
 // ── entities ──────────────────────────────────────────────────────────────────
 
 /** canonical name → aliases (the canonical name itself always matches). */

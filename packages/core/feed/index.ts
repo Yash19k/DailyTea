@@ -21,4 +21,5 @@ export {
   relatedStories,
   type StoryLookup,
 } from './story';
+export { resolveMergedClusterId } from '../pipeline/merge';
 export { getTop5, TOP5_SIZE } from './top5';

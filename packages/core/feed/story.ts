@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { getDb } from '../db/client';
+import { lastSharesOf } from '../group/shares';
 import { resolveMergedClusterId } from '../pipeline/merge';
 import {
   compactNumber,
@@ -11,6 +12,7 @@ import {
   type StoryDiscussion,
   type StorySource,
 } from '../shared';
+import { cachedSummaries } from '../summaries/service';
 import { ARTICLE_DOMAIN, cardsById, selectCards, toCard } from './cards';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -190,7 +192,11 @@ export async function getStory(id: string, now: Date = new Date()): Promise<Stor
   const d = detail.rows[0];
   if (!d) return { kind: 'missing' };
   const entities = d.entities ?? [];
-  const related = await relatedStories(id, { hasCentroid: d.has_centroid, entities, now });
+  const [related, summaries, shared] = await Promise.all([
+    relatedStories(id, { hasCentroid: d.has_centroid, entities, now }),
+    cachedSummaries(id, d.content_version),
+    lastSharesOf([id]),
+  ]);
 
   const history: EngagementPoint[] = Array.isArray(d.hot_components?.history)
     ? d.hot_components.history
@@ -217,6 +223,8 @@ export async function getStory(id: string, now: Date = new Date()): Promise<Stor
       discussions: discussionsOf(sources.rows.map((r) => r.engagement)),
       history,
       related,
+      summaries,
+      lastShared: shared.get(id) ?? null,
     },
   };
 }

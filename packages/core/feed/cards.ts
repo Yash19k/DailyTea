@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { getDb } from '../db/client';
+import { restatesHeadline } from '../pipeline/lexical';
 import {
   CARD_MAX_OUTLETS,
   EXCERPT_MAX_WORDS,
@@ -8,6 +9,7 @@ import {
   truncateWords,
   type OutletRef,
   type StoryCardData,
+  type StoryShare,
 } from '../shared';
 
 /**
@@ -48,6 +50,10 @@ export type CardRow = {
   outlet_domain: string | null;
   excerpt: string | null;
   outlets: OutletRef[] | null;
+  share_hook: string | null;
+  /** Cached `{ basis, data }` of the current content version, if any. */
+  tldr: { data?: { bullets?: unknown } } | null;
+  whatsapp: { data?: { lines?: unknown } } | null;
 };
 
 export async function selectCards(opts: {
@@ -58,8 +64,8 @@ export async function selectCards(opts: {
   const { rows } = await getDb().execute<CardRow>(sql`
     with picked as (
       select c.id, c.title, c.category, c.last_updated_at, c.source_count, c.hot_score,
-             c.hot_display, c.why_hot, c.representative_article_id,
-             ${STORY_AT} as story_at,
+             c.hot_display, c.why_hot, c.representative_article_id, c.share_hook,
+             c.content_version, ${STORY_AT} as story_at,
              row_number() over (order by ${opts.order}) as ord
       from clusters c
       where ${opts.where}
@@ -68,7 +74,12 @@ export async function selectCards(opts: {
     )
     select p.id::text as id, p.title, p.category, p.story_at, p.last_updated_at as updated_at,
            p.source_count, p.hot_score, p.hot_display, p.why_hot,
-           rep.url, rep.outlet, rep.domain as outlet_domain, rep.excerpt, outs.outlets
+           rep.url, rep.outlet, rep.domain as outlet_domain, rep.excerpt, outs.outlets,
+           p.share_hook,
+           (select s.content from summaries s where s.cluster_id = p.id and s.mode = 'tldr'
+              and s.content_version = p.content_version) as tldr,
+           (select s.content from summaries s where s.cluster_id = p.id and s.mode = 'whatsapp'
+              and s.content_version = p.content_version) as whatsapp
     from picked p
     left join lateral (
       select a.url, coalesce(a.outlet, s.name) as outlet, ${ARTICLE_DOMAIN} as domain, a.excerpt
@@ -137,6 +148,25 @@ export function toCard(r: CardRow): StoryCardData {
     outlet: r.outlet ?? '',
     outletDomain: r.outlet_domain ?? '',
     excerpt: cardExcerpt(r.excerpt, r.title),
+    share: shareOf(r),
+  };
+}
+
+const strings = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.trim() !== '') : [];
+
+/**
+ * The share button's extras: the picker's hook (else the WhatsApp blurb) and 2 TL;DR bullets,
+ * leaving out lines that only rephrase the headline they go under.
+ */
+function shareOf(r: CardRow): StoryShare {
+  const own = (lines: string[]) =>
+    lines.map((l) => l.trim()).filter((l) => !restatesHeadline(l, r.title));
+  const [hook] = own(strings([r.share_hook]));
+  const blurb = own(strings(r.whatsapp?.data?.lines)).join('\n');
+  return {
+    hook: hook || blurb || null,
+    bullets: own(strings(r.tldr?.data?.bullets)).slice(0, 2),
   };
 }
 

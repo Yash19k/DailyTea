@@ -8,7 +8,7 @@ assumptions: [PLAN.md](PLAN.md).
 
 - **pnpm 12** workspaces, `nodeLinker: hoisted` (Amplify can't follow pnpm symlinks). Node ≥24 locally.
 - **TypeScript 6.0.x** strict (`verbatimModuleSyntax`, `noUncheckedIndexedAccess`). NOT TS 7.
-- **Next.js 15.5.x** App Router (classic Amplify Hosting supports SSR only up to Next 15), Tailwind v4, shadcn/ui, TanStack Query.
+- **Next.js 15.5.x** App Router (classic Amplify Hosting supports SSR only up to Next 15), Tailwind v4 (hand-rolled components, no shadcn/ui), TanStack Query.
 - **Postgres 18 + pgvector 0.8.7** (local Docker `pgvector/pgvector:pg18` on port **5433**), **Drizzle ORM 0.45** + drizzle-kit 0.31.
 - **LLM**: `LLMProvider` interface; Gemini default (`@google/genai` 3.x), Bedrock (Converse), OpenAI. Zod 4 for every schema.
 - **Jobs**: AWS Lambda `nodejs26.x` (needs SAM CLI ≥1.173), EventBridge Scheduler `ScheduleV2` (Asia/Kolkata), SQS. Region ap-south-1.
@@ -18,6 +18,7 @@ assumptions: [PLAN.md](PLAN.md).
 
 ```
 apps/web/            Next.js site + API route handlers (thin: validate → call core → respond)
+  lib/               request.ts (readJson, requester, forStory), device.ts (device id, nickname), client-api.ts
   e2e/               Playwright specs + seed (.mts), run against TEST_DATABASE_URL
 packages/core/       ALL domain logic, framework-free, consumed as TS source (no build step)
   env.ts             zod-validated env (getEnv / requireEnv); empty "KEY=" means unset
@@ -37,25 +38,26 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 
 ## Commands (run from repo root)
 
-| What                              | Command                                                                                        |
-| --------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Install                           | `pnpm install`                                                                                 |
-| Local DB up / down                | `pnpm db:up` / `pnpm db:down`                                                                  |
-| Migrate (fresh or existing DB)    | `pnpm db:migrate`                                                                              |
-| New migration after schema change | `pnpm db:generate` (then commit `packages/core/db/migrations`)                                 |
-| Wipe local DB + re-migrate        | `pnpm db:reset` (refuses non-localhost)                                                        |
-| Web dev server                    | `pnpm dev` → http://localhost:3000                                                             |
-| Typecheck / lint / unit tests     | `pnpm typecheck` / `pnpm lint` / `pnpm test` (all three: `pnpm check`)                         |
-| DB integration tests (DB up)      | `pnpm test:int` (local `TEST_DATABASE_URL` only; truncates tables)                             |
-| E2E (Playwright, LLM mocked)      | `pnpm test:e2e` (DB up; builds `.next`, serves :3100, seeds `TEST_DATABASE_URL`)               |
-| Seed sources into DB              | `pnpm seed` (`--sync` to update url/type/config of existing)                                   |
-| Check every source live           | `pnpm sources:check`                                                                           |
-| Full local ingest + report        | `pnpm ingest:once`                                                                             |
-| Inspect cluster thresholds        | `pnpm calibrate:clusters` (`--lexical`; `--recluster` redoes the local DB)                     |
-| Run any job locally               | `pnpm job <name>` (no name lists the jobs)                                                     |
-| Re-rank + print top 10 (no fetch) | `pnpm report:hot` (`--engagement` refreshes counts first; `--merge-all` merge-checks all 72 h) |
-| Generate tokens / VAPID keys      | `pnpm gen:tokens` / `pnpm gen:vapid --write` (into `.env.local`)                               |
-| Deploy jobs (SAM) / web (Amplify) | `pnpm deploy:jobs` / `pnpm deploy:web`                                                         |
+| What                                    | Command                                                                                        |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Install                                 | `pnpm install`                                                                                 |
+| Local DB up / down                      | `pnpm db:up` / `pnpm db:down`                                                                  |
+| Migrate (fresh or existing DB)          | `pnpm db:migrate`                                                                              |
+| New migration after schema change       | `pnpm db:generate` (then commit `packages/core/db/migrations`)                                 |
+| Wipe local DB + re-migrate              | `pnpm db:reset` (refuses non-localhost)                                                        |
+| Web dev server                          | `pnpm dev` → http://localhost:3000                                                             |
+| Typecheck / lint / unit tests           | `pnpm typecheck` / `pnpm lint` / `pnpm test` (all three: `pnpm check`)                         |
+| DB integration tests (DB up)            | `pnpm test:int` (local `TEST_DATABASE_URL` only; truncates tables)                             |
+| E2E (Playwright, LLM mocked)            | `pnpm test:e2e` (DB up; builds `.next`, serves :3100, seeds `TEST_DATABASE_URL`)               |
+| Seed sources into DB                    | `pnpm seed` (`--sync` to update url/type/config of existing)                                   |
+| Check every source live                 | `pnpm sources:check`                                                                           |
+| Full local ingest + report              | `pnpm ingest:once`                                                                             |
+| Inspect cluster thresholds              | `pnpm calibrate:clusters` (`--lexical`; `--recluster` redoes the local DB)                     |
+| Run any job locally                     | `pnpm job <name>` (no name lists the jobs)                                                     |
+| Pick the Top 5 + pre-generate summaries | `pnpm job share-picker` (one batched LLM call; summaries cached)                               |
+| Re-rank + print top 10 (no fetch)       | `pnpm report:hot` (`--engagement` refreshes counts first; `--merge-all` merge-checks all 72 h) |
+| Generate tokens / VAPID keys            | `pnpm gen:tokens` / `pnpm gen:vapid --write` (into `.env.local`)                               |
+| Deploy jobs (SAM) / web (Amplify)       | `pnpm deploy:jobs` / `pnpm deploy:web`                                                         |
 
 ## Conventions
 
@@ -64,10 +66,13 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 - Times are stored UTC (`timestamptz`); convert to IST only in UI/schedules (`shared/time.ts`).
 - Raw SQL via drizzle `sql` returns pg types: cast counts with `::int`, ids with `::text` when needed.
 - Logging: `getLogger('module')` inside functions (the root logger is swappable; don't create children at module top level).
-- Never serve `articles.content_text`; UI shows headline, outlet, ≤30-word excerpt, AI summaries, link to original.
+- Never serve `articles.content_text`; UI shows headline, outlet, ≤30-word excerpt, AI summaries, link to original. The one exception is the summary fallback (SPEC §7.2 "Quick excerpt": the lead 3 sentences, ≤ 75 words).
 - No publisher images: only favicons, through `/api/favicon` (known outlet domains only, letter tile otherwise). Keep `next/image` without `remotePatterns`, or it becomes an open proxy.
 - Feed filters live in the URL (`parseFeedFilters` / `feedFiltersToQuery` in `shared/feed.ts`); on `/` client components change them with `history.pushState` (`FilterLink`), so every view stays linkable.
 - Every LLM call goes through `llm/client.ts` (caps, usage, backoff, zod) and must have a fallback.
+- LLM calls happen in jobs or after a user's tap, never on a page view: the story page only shows cached summaries. Summaries go through `summaries/service.ts` (cache-first; smart model → fast model → excerpt).
+- POST bodies go through `readJson` (`apps/web/lib/request.ts`): 415 unless `application/json`, which is the CSRF defence. Identity is `requester(req)` (device id + nickname headers, cookie fallback); limits use `enforceRateLimit` from `@techpulse/core/group`.
+- Share messages are built in the browser inside the tap (`shared/whatsapp.ts`), never fetched first: `navigator.share` / `window.open` need the user gesture.
 - Tests never call real LLMs: both Vitest configs force `LLM_PROVIDER=mock` / `EMBEDDING_PROVIDER=mock`. Swap providers with `setLLMProvidersForTesting`, script replies with `setMockResponder(feature, fn)`.
 - Tests live next to code as `*.test.ts`; DB integration tests are `*.int.test.ts` and use `TEST_DATABASE_URL` (`test/db.ts#resetDb` between tests). Parser tests use small synthetic fixtures, never saved copies of real pages.
 - Phase gate: `pnpm check` + `pnpm test:int` + a live run (`pnpm sources:check` / `pnpm ingest:once`) before committing; `pnpm test:e2e` too after web changes.
@@ -106,6 +111,12 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 - **Playwright drives the installed Chrome** (`channel: 'chrome'`, no browser download); `PW_CHANNEL=` switches to Playwright's bundled Chromium.
 - **`next build` skips ESLint** (`eslint.ignoreDuringBuilds`): the Next plugin can't find the root flat config, and root `pnpm lint` covers `apps/web`.
 - **Windows: stopping a background `pnpm start` leaves its `node` child listening.** Kill the PID from `netstat -ano | grep ":3000 "`. Stop any `next start` before `pnpm test:e2e`, which rebuilds `.next`.
+
+- **Gemini smart model on the free tier**: `gemini-3.8-flash` answered 503 "high demand" for hours on 2026-12-03 and has a small free daily request quota (~20; failed calls count). Summaries then come from `LLM_MODEL_FAST`; a model that keeps answering 5xx pauses 2 → 30 min (`llm/client.ts`).
+- **OpenAI SDK errors don't set `name`**: classify by class or `status`. Connection, timeout and abort errors are `APIError`s whose `status` is `undefined` (`toOpenAIError` in `llm/openai.ts`).
+- **Horizontal scrollers need `relative`**: an `overflow-x-auto` box doesn't clip absolutely positioned children (Tailwind's `sr-only`) unless it is positioned. Escaped text widened the page to ~1,200 px, and Chrome on Android then grew the layout viewport on scroll (`e2e/feed.spec.mts` guards it).
+- **E2E waits for hydration**: `gotoReady()` (`e2e/helpers.mts`) waits for `html[data-hydrated="true"]` (set in `providers.tsx`); before that, key and share handlers aren't attached. On Windows, `navigator.clipboard.readText()` returns CRLF line endings.
+- **Editing tools**: the Write tool turns `\uXXXX` in file content into the literal character (write `\u{…}` or `String.fromCodePoint` in source), and Python heredocs mangle `'\n'`: use the Edit tool for escapes.
 
 ## Source notes (verified live — see `pnpm sources:check`)
 

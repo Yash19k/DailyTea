@@ -24,7 +24,7 @@ export function FeedControls() {
   return (
     <div className="sticky top-0 z-20 -mx-4 border-b border-border bg-bg/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-bg/80">
       <nav aria-label="Categories">
-        <ul className="no-scrollbar -mx-1 flex gap-1 overflow-x-auto px-1 py-2">
+        <ul className="no-scrollbar relative -mx-1 flex gap-1 overflow-x-auto px-1 py-2">
           <li>
             <Tab href={href({ category: undefined })} active={!filters.category}>
               All
