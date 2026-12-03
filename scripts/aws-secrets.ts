@@ -61,6 +61,8 @@ const SETTINGS = [
   'SHARE_LINK_TARGET',
   'CLUSTER_HIGH',
   'CLUSTER_LOW',
+  // Only tells /admin whether to expect reports from the optional WhatsApp bot.
+  'ENABLE_WA_BOT',
 ];
 /** API keys copied from .env.local when set there (stored encrypted). */
 const API_KEYS = ['GEMINI_API_KEY', 'OPENAI_API_KEY'];

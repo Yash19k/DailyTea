@@ -36,7 +36,8 @@ packages/core/       ALL domain logic, framework-free, consumed as TS source (no
 services/jobs/       SAM app: thin Lambda handlers (src/index.ts) + template.yaml + build.mjs (esbuild, jsdom copied)
 services/web/        packages apps/web for Lambda (build.mjs → dist/: standalone + start.mjs + run.sh) + CloudFront template
 infra/base.yaml      RDS, artifacts bucket, techpulse-alerts SNS topic, $5 budget (plain CloudFormation)
-services/wa-bot/     OPTIONAL Baileys bot (off by default, phase 9 only)
+services/wa-bot/     OPTIONAL WhatsApp bot (Baileys 7, Docker, off by default): its own npm package + lockfile,
+                     outside the pnpm workspace; talks to the site only through /api/digest + /api/bot/*
 scripts/             CLI scripts (tsx); import "./_env" first
 ```
 
@@ -69,6 +70,8 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 | Run against production                  | `pnpm prod migrate` / `prod seed` / `prod job <name>` / `prod status [hours]`                  |
 | Job health (local DB)                   | `pnpm jobs:status [hours]` (runs, failures, last error per job)                                |
 | Tail a Lambda's logs                    | `pnpm logs:<fn>` (web, ingest-dispatch, ingest-worker, process-worker, rank, …)                |
+| WhatsApp bot (optional): install, check | `pnpm wa-bot:install` / `pnpm wa-bot:check` (npm; typecheck + unit tests, no WhatsApp)         |
+| Link the bot, list group JIDs           | `pnpm wa-bot:groups` (Docker; prints a QR; never while the bot runs)                           |
 
 ## Conventions
 
@@ -144,6 +147,10 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 - **`react-hooks/set-state-in-effect`** (eslint-config-next 16) rejects `setState` in an effect body: read browser storage with `useSyncExternalStore` (see `lib/reaction-memory.ts`).
 - **Playwright**: `fill()` refuses `input[type=range]` (focus it and press `End`/arrow keys), and Next's route announcer is a `role="alert"` too, so scope `getByRole('alert')` to the form.
 - **E2E waits for hydration**: `gotoReady()` (`e2e/helpers.mts`) waits for `html[data-hydrated="true"]` (set in `providers.tsx`); before that, key and share handlers aren't attached. On Windows, `navigator.clipboard.readText()` returns CRLF line endings.
+- **The WhatsApp bot is not a pnpm workspace package** (`'!services/wa-bot'` in pnpm-workspace.yaml): use `npm --prefix services/wa-bot …`, never `pnpm add` there. Its `.npmrc` skips peer dependencies (Baileys' `sharp`; the bot sends text only) and install scripts, so Vitest's required peer `vite` is a devDependency of its own: without it the bot's Vitest borrowed the root's Vite. Root `pnpm check` lints its files but doesn't typecheck or test them: run `pnpm wa-bot:check` after bot changes.
+- **Vitest under Git Bash (`d:\…` cwd) with a package's own nested Vitest**: the runner loads from `d:\…` and the tests' `import 'vitest'` from `D:\…`, so every suite fails with "Cannot read properties of undefined (reading 'config')". The bot's `npm test` starts Vitest through `scripts/vitest.mjs` (`realpathSync.native`). The monorepo's hoisted Vitest is not affected.
+- **Baileys 7**: it no longer prints the QR (the bot renders `connection.update`'s `qr` with qrcode-terminal). "QR refs attempts ended" closes with 408, the same code as `connectionLost`: tell them apart with `creds.registered`. `shouldIgnoreJid` drops _and NACKs_ stanzas (group receipts included), so only status broadcasts and newsletters are ignored. `fetchLatestBaileysVersion` reads the current WhatsApp Web version; WhatsApp refuses outdated clients.
+- **Node as PID 1 in Docker ignores SIGTERM unless it installs a handler**: the bot installs one in every mode (idle included) before connecting, and compose sets `init: true`; `docker compose down` then takes ~1 s instead of the 15 s kill timeout.
 - **Editing tools**: the Write tool turns `\uXXXX` in file content into the literal character (write `\u{…}` or `String.fromCodePoint` in source), and Python heredocs mangle `'\n'`: use the Edit tool for escapes. Python on this machine prints in cp1252 (set `PYTHONIOENCODING=utf-8`) and `write_text` writes CRLF (use `write_bytes(s.encode('utf-8'))`); very long heredocs can break the Bash tool, so put big edit scripts in a file.
 
 ## Source notes (verified live — see `pnpm sources:check`)

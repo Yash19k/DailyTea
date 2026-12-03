@@ -1,0 +1,7 @@
+node_modules
+auth
+data
+.env
+*.log
+src/**/*.test.ts
+vitest.config.ts

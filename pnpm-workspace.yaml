@@ -3,8 +3,11 @@ packages:
   - packages/*
   - services/*
   - scripts
+  # The optional WhatsApp bot is its own npm package (own lockfile, `pnpm wa-bot:install`),
+  # so Baileys never enters the site's or the Lambdas' node_modules.
+  - '!services/wa-bot'
 
-# Amplify Hosting cannot follow pnpm's symlinked store when packaging Next.js SSR,
+# The Lambda builds copy real package folders (Next standalone output, jsdom for the jobs),
 # so install a flat (hoisted) node_modules everywhere, locally too.
 nodeLinker: hoisted
 

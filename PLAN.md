@@ -110,7 +110,17 @@ Status legend: `[ ]` todo · `[x]` done · `[~]` built but not yet verified live
 
 ## Phase 9 — Optional WhatsApp bot (only after you confirm)
 
-- [ ] `services/wa-bot` (Baileys, Docker, QR login, persisted auth, `wa-bot:groups`, node-cron digest post, idempotent, `/health`, logout push)
+Confirmed on 2026-12-03 ("complete all the phases dont ask"). The bot ships switched **off** (`ENABLE_WA_BOT=false`). Linking it needs a spare number and a phone in your hand.
+
+- [x] `services/wa-bot` (Baileys, Docker, QR login, persisted auth, `wa-bot:groups`, node-cron digest post, idempotent, `/health`, logout push). Assumptions 102–107; how to run it is in `services/wa-bot/README.md`.
+- [x] Site side: `GET/POST /api/bot/breaking` (the optional breaking post), next to the Phase 8 `/api/bot/status` and `/api/digest/*`.
+- [x] Verified without WhatsApp:
+  - `pnpm wa-bot:check`: typecheck and 36 unit tests against fakes. They cover posting once, a crash between sending and telling the site, the catch-up window, the breaking rules, and the reconnect decision for each close code.
+  - 4 integration tests for the breaking post.
+  - Image `node:26-slim` built and run through compose with the defaults: `/health` returns 200 "disabled", Docker marks it healthy, the process runs as `node`, and `down` takes 1 s.
+  - Production, after deploying the site (2026-12-03): `GET /api/bot/breaking` returns 401 without or with a wrong token, and `{"story": null}` (`no-store`) with `BOT_TOKEN`. POST returns 404 for an unknown story, 400 for a bad id and 415 for a non-JSON body. `GET /api/digest/today?format=whatsapp` with `BOT_TOKEN` returns today's stored digest: `X-Digest-Date: 2026-12-03`, not yet posted, 1,401 characters.
+  - Gates: `pnpm check`, `pnpm test:int` (151), `pnpm test:e2e` (40 passed, 4 phone-only skips), `pnpm wa-bot:check` (36).
+- [ ] Acceptance (needs you): "posts the digest once to a test group, idempotently". Link the spare number and point the bot at a test group. Then follow the README's "Check it once": one post, and a restart sends nothing.
 
 ## Phase 10 — Hardening & docs
 
@@ -313,7 +323,7 @@ techpulse/
 76. **Web hosting: Lambda + function URL, CloudFront optional (instead of Amplify).** Connecting Amplify to a Git repo needs a one-time browser install of the Amplify GitHub App (and a remote repo). The site runs as Next.js `output: 'standalone'` on a Lambda function (arm64, 1 GB) with AWS Lambda Web Adapter (layer v29) and a streaming function URL, so response streaming works (Amplify classic doesn't support it). CloudFront (PriceClass_200 for Indian edges) is built into the template behind `EnableCdn`, but this account can't create distributions yet ("Your account must be verified before you can add new CloudFront resources": AWS Support verifies it on request). Until then the site is the function URL itself; after verification, `ENABLE_CDN=true pnpm deploy:web` puts CloudFront in front (the script then keeps that choice). `pnpm deploy:web` is a build + `sam deploy`, not a git push.
 77. **Client IP and origin protection** (`CLIENT_IP_SOURCE`). Without CloudFront (for now), the function URL passes the client's `X-Forwarded-For` through exactly as sent: it does not append the caller, and a forged value reached the rate-limit keys (found on production, 2026-12-03). So `clientIp()` (`function-url`) reads only the Lambda event's `requestContext.http.sourceIp`. Lambda Web Adapter forwards it as the JSON header `x-amzn-request-context` and overwrites any copy a client sends. No valid IP there means no IP, never a forgeable header. Locally it takes the first entry (`first-forwarded`). With CloudFront (`cloudfront`): CloudFront adds a secret `x-origin-verify` header (an SSM String parameter at `/techpulse/web/ORIGIN_VERIFY_SECRET`, outside `/techpulse/prod/` so only the CDN setup hands it to the function) and `middleware.ts` answers 403 without it; a CloudFront function copies the viewer's IP into `x-viewer-ip` and the public host into `x-forwarded-host`, and `clientIp()` trusts only `x-viewer-ip`. (Origin Access Control for Lambda would need every POST to carry a body SHA-256 header, which browsers don't send.) In production this replaces assumption 69's "leftmost entry".
 78. **Caching**: HTML and APIs are not cached at the edge (managed CachingDisabled + AllViewerExceptHostHeader); `/_next/static/*` uses CachingOptimized; `/api/favicon` is cached per `?d=` for as long as the origin's max-age.
-79. **Configuration lives in SSM** `/techpulse/prod/*` (28 parameters): `pnpm aws:secrets` copies settings and API keys from `.env.local`, generates production-only `ADMIN_TOKEN`, `BOT_TOKEN`, VAPID keys and the origin secret once, and derives `DATABASE_URL` / `SITE_URL` from the stacks. `VAPID_SUBJECT` is the site's /about URL (push services accept an https contact; no personal e-mail). Read a value with `aws ssm get-parameter --name /techpulse/prod/ADMIN_TOKEN --with-decryption --query Parameter.Value --output text`.
+79. **Configuration lives in SSM** `/techpulse/prod/*` (29 parameters): `pnpm aws:secrets` copies settings (an allowlist, `ENABLE_WA_BOT` included since Phase 9) and API keys from `.env.local`, generates production-only `ADMIN_TOKEN`, `BOT_TOKEN`, VAPID keys and the origin secret once, and derives `DATABASE_URL` / `SITE_URL` from the stacks. `VAPID_SUBJECT` is the site's /about URL (push services accept an https contact; no personal e-mail). Read a value with `aws ssm get-parameter --name /techpulse/prod/ADMIN_TOKEN --with-decryption --query Parameter.Value --output text`.
 80. **Queues**: one message per source (IngestQueue, batch 1) and per article (ProcessQueue, batch 10, 20 s window). Workers are limited with the event source's `MaximumConcurrency` (3 and 2; reserved concurrency set to the same values) rather than reserved concurrency alone, which throttles SQS pollers and can push messages to the DLQ. `processWorker` stays at 2 because embedding pacing is per process (Gemini free tier: 100 texts/min). Visibility timeouts are 6 × the worker timeout; 3 receives, then the DLQ. The dispatcher re-queues articles still unprocessed after 2 h.
 81. **Schedules** (Asia/Kolkata, staggered so each step sees the previous one's output): ingest at :00/:20/:40 from 07:00 (hourly from 00:00 to 06:59), engagement at :05/:25/:45, classify at :10/:30/:50, rank at :12/:27/:42/:57, share picker hourly at :15 from 08:15 to 23:15, cleanup daily at 03:00. Scheduled functions don't retry failed runs (the next run comes soon); Scheduler retries only failed invocations, for at most 5 minutes.
 82. **Alarms**: a metric-math alarm takes, per hour, the largest error count of any pipeline function (`MAX([e1…e8])`) and alarms above 5 (SPEC §13.1), so it costs one alarm instead of eight. An alarm holds at most 10 metrics, so the Phase 8 functions (digest, trends, quiz, admin-run) have their own, which fires on any error: they run rarely, and a failure means a missing digest or quiz. A third alarm fires when either DLQ holds a message. All go to `techpulse-alerts`.
@@ -339,5 +349,40 @@ techpulse/
     - `services/jobs/build.mjs` now imports the finished bundle and calls `scheduled` with an unknown job name. A bundle that fails this check fails the build.
 98. **Gemini reply schemas carry no nested array length limits.** Gemini answered the quiz's schema (≤ 12 questions, each with exactly 4 options) with 400 "too many states for serving". The schema sent to the provider keeps only the innermost limits, and zod still validates every limit on the reply. A unit test checks every reply schema the jobs send.
 99. **Push is tested in a persistent browser profile.** Chrome refuses push subscriptions in off-the-record contexts, which is what Playwright's `browser.newContext()` creates ("Registration failed - permission denied"). The production round trip used `launchPersistentContext` with the `notifications` permission. The e2e suite keeps service workers blocked and checks the sheet only.
-100. **The first week's quiz comes from the Sunday run.** The quiz regenerated from /admin on Thursday 2026-12-03 (10 questions, 0 attempts) was deleted after the production check. The scheduled job skips a week that already has a quiz, so leaving it would have kept a quiz built from one day of news. Until Sunday 10:00 IST, `/quiz` shows "The first quiz is on its way". Admin "Regenerate quiz" still replaces a week's quiz on demand (and deletes its attempts).
-101. **Trends need a week of history.** On day 1 every term reads "new" (first seen within the 7-day window), and "rising" scores mean little until the baseline holds 7 days of counts. Nothing to fix; the radar settles after the first week.
+100.  **The first week's quiz comes from the Sunday run.** The quiz regenerated from /admin on Thursday 2026-12-03 (10 questions, 0 attempts) was deleted after the production check. The scheduled job skips a week that already has a quiz, so leaving it would have kept a quiz built from one day of news. Until Sunday 10:00 IST, `/quiz` shows "The first quiz is on its way". Admin "Regenerate quiz" still replaces a week's quiz on demand (and deletes its attempts).
+101.  **Trends need a week of history.** On day 1 every term reads "new" (first seen within the 7-day window), and "rising" scores mean little until the baseline holds 7 days of counts. Nothing to fix; the radar settles after the first week.
+102.  **The WhatsApp bot runs beside the site, never inside it.** Baileys keeps a WebSocket session open, so it runs as one always-on container on a small VM (EC2, Lightsail, an Oracle free VM), not on Lambda. It has no database access and makes no LLM calls. It uses only the site's API with `BOT_TOKEN`:
+      - `GET /api/digest/today?format=whatsapp`: the first read stores the digest, so what it posts is what the site keeps;
+      - `POST /api/digest/{date}/posted {via: 'bot'}`;
+      - `GET/POST /api/bot/breaking`;
+      - `POST /api/bot/status`.
+
+      Unless `ENABLE_WA_BOT=true` it serves an idle `/health` and never contacts WhatsApp.
+
+103.  **Posting once.** The site's `posted_at` decides: the bot checks it before its random wait and again right before sending, so a "Yes, posted" tap or an earlier bot run wins. A local ledger (`data/ledger.json`) records the send before the bot tells the site, so a crash in between ends with a mark, not a second post. If the digest isn't there yet (no Top 5, a restart, no connection), the bot retries every 10 minutes for 3 hours after `DIGEST_TIME`, then gives up for the day.
+104.  **A quiet client.** No message handlers, no history sync, not shown as online, status updates and channels ignored. A random 5–40 s wait and 2–4 s of "typing…" come before each post. At most one digest and one breaking story a day, to one group (`WA_GROUP_JID`). It links as the device "TechPulse bot" (Ubuntu), so it is easy to find and unlink on the phone. The README opens with the SPEC's warning: an unofficial client can get the number banned, so use a spare number.
+105.  **Reconnecting** (`src/reconnect.ts`, one decision per close code):
+
+      | Close code                          | What the bot does                                                        |
+      | ----------------------------------- | ------------------------------------------------------------------------ |
+      | 515 (restart required)              | reconnects at once                                                       |
+      | 440 (another session took over)     | reconnects after 10 minutes                                              |
+      | 401 (logged out)                    | clears the session and stops; state `logged_out`, which pushes the admin |
+      | 403                                 | stops                                                                    |
+      | 408 before the device is registered | the QR wasn't scanned in time: stops with state `qr`                     |
+      | anything else                       | backs off 2 s × 2ⁿ, up to 5 minutes                                      |
+
+      A stopped bot stays up with `/health` at 503 until someone restarts it (README "When something goes wrong").
+
+106.  **Breaking posts from the bot** (`WA_BOT_BREAKING=true`, off by default):
+      - only alerts the rank job already claimed under the SPEC §11.6 rule, within the last 2 hours;
+      - never the same story twice: a `channel = 'bot'` share is recorded;
+      - at most one per IST day (`settings.wa_bot_breaking`);
+      - checked every 15 minutes between 08:00 and 22:00 IST.
+
+      The text is the share button's message under a "🚨 _Breaking_" line, built from cached summaries.
+
+107.  **Packaging.** Node ≥ 24 runs the TypeScript sources directly (type stripping, `erasableSyntaxOnly`), so there is no build step.
+      - Docker: `node:26-slim`, `npm ci --omit=dev --ignore-scripts`, the unprivileged `node` user, a HEALTHCHECK on `/health`, and `init: true`.
+      - Compose has a fixed project name (`techpulse-wa-bot`), so the session volume is the same whichever folder you run it from. Inside the container, `environment:` fixes the folders and port 8080; `WA_BOT_HEALTH_PORT` changes only the host port.
+      - The bot is its own npm package (`baileys` 7.0.1, `node-cron` 4.6, `pino` 9, `qrcode-terminal`, `zod` 4), outside the pnpm workspace. Peer dependencies are off because Baileys' `sharp` isn't needed for text, so `vite` is listed for Vitest.

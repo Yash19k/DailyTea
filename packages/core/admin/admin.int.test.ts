@@ -1,15 +1,23 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closeDb, getDb } from '../db/client';
-import { jobRuns, sourceRuns, sources, type Source } from '../db/schema';
+import { articles, jobRuns, shares, sourceRuns, sources, type Source } from '../db/schema';
 import { getEnv } from '../env';
 import { runJobsInProcess } from '../jobs/registry';
 import { recordUsage } from '../llm/usage';
 import { clearSettingsCache, getSetting } from '../settings';
+import { shareLink } from '../shared/whatsapp';
 import { resetDb } from '../test/db';
 import { addArticle, addSource, addStory } from '../test/fixtures';
 import { NotFoundError } from '../util/errors';
-import { getBotStatus, HEARTBEAT_STALE_MIN, recordBotStatus } from './bot';
+import {
+  BOT_BREAKING_FRESH_MIN,
+  botBreakingStory,
+  getBotStatus,
+  HEARTBEAT_STALE_MIN,
+  recordBotBreakingPost,
+  recordBotStatus,
+} from './bot';
 import { recentJobRuns, REMOTE_JOBS, triggerAdminAction } from './jobs';
 import { rankingPreview, saveRankingWeights } from './ranking';
 import { adminSources, sourcePatchSchema, updateSource } from './sources';
@@ -291,5 +299,88 @@ describe('WhatsApp bot status', () => {
     expect(out.pushed).toBe(false); // no VAPID keys in tests: nothing sent, nothing thrown
     const view = await getBotStatus(NOW);
     expect(view.status?.state).toBe('logged_out');
+  });
+});
+
+describe('WhatsApp bot breaking post', () => {
+  const alerted = async (title: string, at: Date | null) => {
+    const source = await addSource({ slug: `src-${title.toLowerCase().replace(/\W+/g, '-')}` });
+    return addStory(source, title, {
+      now: NOW,
+      cluster: { breakingAlertedAt: at, sourceCount: 7 },
+    });
+  };
+  const botShares = (clusterId: string) =>
+    getDb()
+      .select()
+      .from(shares)
+      .where(and(eq(shares.clusterId, clusterId), eq(shares.channel, 'bot')));
+
+  it('offers the newest alert of the last 2 hours, as share text under a Breaking line', async () => {
+    expect(await botBreakingStory(NOW)).toBeNull();
+    await alerted('Old alert story', minutesAgo(BOT_BREAKING_FRESH_MIN + 5));
+    await alerted('Never alerted story', null);
+    expect(await botBreakingStory(NOW)).toBeNull();
+
+    await alerted('Earlier fresh alert', minutesAgo(90));
+    const newest = await alerted('Newest fresh alert', minutesAgo(10));
+    const story = await botBreakingStory(NOW);
+    expect(story).toMatchObject({
+      id: newest.id,
+      title: 'Newest fresh alert',
+      sourceCount: 7,
+      alertedAt: minutesAgo(10).toISOString(),
+    });
+    expect(story?.text.startsWith('🚨 *Breaking*\n')).toBe(true);
+    expect(story?.text).toContain('Newest fresh alert');
+    // The share button's link: the original article or the story page (SHARE_LINK_TARGET).
+    const env = getEnv();
+    const [rep] = await getDb()
+      .select({ url: articles.url })
+      .from(articles)
+      .where(eq(articles.clusterId, newest.id));
+    expect(story?.text).toContain(
+      shareLink({ id: newest.id, url: rep!.url }, env.SHARE_LINK_TARGET, env.SITE_URL),
+    );
+  });
+
+  it('posts once: recorded as a bot share, then nothing more that IST day', async () => {
+    const first = await alerted('First breaking story', minutesAgo(20));
+    const second = await alerted('Second breaking story', minutesAgo(5));
+    expect((await botBreakingStory(NOW))?.id).toBe(second.id);
+
+    expect(await recordBotBreakingPost(second.id, NOW)).toEqual({ alreadyPosted: false });
+    expect(await recordBotBreakingPost(second.id, NOW)).toEqual({ alreadyPosted: true });
+    const recorded = await botShares(second.id);
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toMatchObject({ nickname: null, deviceId: null });
+
+    // One a day: the other fresh alert waits for tomorrow (IST)…
+    expect(await botBreakingStory(NOW)).toBeNull();
+    // …and by then it is too old; a new alert is offered, never the one already posted.
+    const tomorrow = new Date(NOW.getTime() + 24 * 3_600_000);
+    const third = await alerted('Third breaking story', new Date(tomorrow.getTime() - 15 * 60_000));
+    expect((await botBreakingStory(tomorrow))?.id).toBe(third.id);
+    expect(await botShares(first.id)).toHaveLength(0);
+  });
+
+  it('skips a story the bot already posted some other way', async () => {
+    const story = await alerted('Already in the digest', minutesAgo(15));
+    await getDb()
+      .insert(shares)
+      .values({
+        clusterId: story.id,
+        channel: 'bot',
+        deviceId: null,
+        nickname: null,
+        sharedAt: minutesAgo(1),
+      });
+    expect(await botBreakingStory(NOW)).toBeNull();
+  });
+
+  it('refuses unknown stories', async () => {
+    await expect(
+      recordBotBreakingPost('00000000-0000-4000-8000-000000000000', NOW),
+    ).rejects.toBeInstanceOf(NotFoundError);
   });
 });
