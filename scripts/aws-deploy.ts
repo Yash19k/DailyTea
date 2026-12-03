@@ -2,7 +2,8 @@
  * `pnpm deploy:base | deploy:jobs | deploy:web` — deploys one DailyTea stack to AWS
  * (region ap-south-1, your local AWS CLI login). See README "Deploying to AWS".
  *
- *   base  RDS Postgres, artifacts bucket, alerts topic, $5 budget (infra/base.yaml).
+ *   base  artifacts bucket, alerts topic, $5 budget (infra/base.yaml), then the config to
+ *         SSM. The database is Neon: PROD_DATABASE_URL(_UNPOOLED) in .env.local.
  *         Set ALERT_EMAIL=you@example.com in the shell to subscribe an address.
  *   jobs  bundles services/jobs and deploys its SAM template (schedules, queues, alarms).
  *   web   builds Next.js standalone and deploys it to Lambda (services/web). ENABLE_CDN=true
@@ -13,17 +14,8 @@
  * functions, so a deploy after `pnpm aws:secrets` changed a value restarts them with it.
  */
 import './_env';
-import { configVersion, ensureDbPassword, ensureOriginSecret, pushSecrets } from './aws-secrets';
-import {
-  awsJson,
-  defaultVpcId,
-  REGION,
-  run,
-  samCommand,
-  STACKS,
-  stackOutputs,
-  templatePath,
-} from './_aws';
+import { configVersion, ensureOriginSecret, pushSecrets } from './aws-secrets';
+import { awsJson, REGION, run, samCommand, STACKS, stackOutputs, templatePath } from './_aws';
 
 const target = process.argv[2];
 
@@ -76,9 +68,10 @@ function cdnSetting(): 'true' | 'false' {
 }
 
 async function deployBase() {
-  console.log(`DB master password: ${await ensureDbPassword()}`);
-  const overrides = [`VpcId=${defaultVpcId()}`];
-  if (process.env.ALERT_EMAIL) overrides.push(`AlertEmail=${process.env.ALERT_EMAIL}`);
+  // Without ALERT_EMAIL, `cloudformation deploy` keeps the address already subscribed.
+  const overrides = process.env.ALERT_EMAIL
+    ? ['--parameter-overrides', `AlertEmail=${process.env.ALERT_EMAIL}`]
+    : [];
   run('aws', [
     'cloudformation',
     'deploy',
@@ -86,7 +79,6 @@ async function deployBase() {
     STACKS.base,
     '--template-file',
     templatePath('infra', 'base.yaml'),
-    '--parameter-overrides',
     ...overrides,
     '--tags',
     'project=dailytea',

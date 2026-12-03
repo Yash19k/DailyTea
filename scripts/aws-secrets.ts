@@ -8,13 +8,13 @@
  *   kept (they are not copied from .env.local). So is the CloudFront origin secret, which
  *   lives outside /dailytea/prod/ (/dailytea/web/ORIGIN_VERIFY_SECRET): the web stack
  *   hands it to the function only when CloudFront is enabled.
- * - DATABASE_URL comes from the dailytea-base stack (RDS endpoint + master password),
- *   SITE_URL from the dailytea-web stack once it exists.
- * The RDS master password itself lives at /dailytea/db/MASTER_PASSWORD (created here
- * before the first `pnpm deploy:base`).
+ * - DATABASE_URL / DATABASE_URL_UNPOOLED come from PROD_DATABASE_URL (Neon's pooled
+ *   connection string) and PROD_DATABASE_URL_UNPOOLED (the direct one, for migrations) in
+ *   .env.local, so the local DATABASE_URL is never sent to production by mistake.
+ * - SITE_URL comes from the dailytea-web stack once it exists.
  */
 import './_env';
-import { createHash, randomBytes, randomInt } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   GetParameterCommand,
   GetParametersByPathCommand,
@@ -23,14 +23,7 @@ import {
   SSMClient,
 } from '@aws-sdk/client-ssm';
 import { generateVapidKeys } from '@dailytea/core/push';
-import {
-  DB_PASSWORD_PARAMETER,
-  ORIGIN_SECRET_PARAMETER,
-  REGION,
-  SSM_PREFIX,
-  STACKS,
-  stackOutputs,
-} from './_aws';
+import { ORIGIN_SECRET_PARAMETER, REGION, SSM_PREFIX, STACKS, stackOutputs } from './_aws';
 
 const ssm = new SSMClient({ region: REGION });
 const TAGS = [{ Key: 'project', Value: 'dailytea' }];
@@ -95,18 +88,6 @@ async function ensureParameter(
   return 'created';
 }
 
-export function ensureDbPassword(): Promise<'created' | 'exists'> {
-  // RDS rejects / @ " and spaces; letters and digits also keep the URL simple.
-  const abc = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-  const make = () => Array.from({ length: 40 }, () => abc[randomInt(abc.length)]).join('');
-  return ensureParameter(
-    DB_PASSWORD_PARAMETER,
-    make,
-    'SecureString',
-    'DailyTea RDS master password',
-  );
-}
-
 /** A String, not a SecureString: CloudFormation resolves it into CloudFront's origin header. */
 export function ensureOriginSecret(): Promise<'created' | 'exists'> {
   return ensureParameter(
@@ -155,19 +136,6 @@ export async function configVersion(): Promise<string> {
   return createHash('sha256').update(versions.sort().join('\n')).digest('hex').slice(0, 12);
 }
 
-async function databaseUrl(): Promise<string | null> {
-  const base = stackOutputs(STACKS.base);
-  if (!base?.DbEndpoint) return null;
-  const res = await ssm.send(
-    new GetParameterCommand({ Name: DB_PASSWORD_PARAMETER, WithDecryption: true }),
-  );
-  const password = res.Parameter?.Value;
-  if (!password) return null;
-  const user = base.DbUser ?? 'dailytea';
-  const db = base.DbName ?? 'dailytea';
-  return `postgres://${user}:${encodeURIComponent(password)}@${base.DbEndpoint}:${base.DbPort ?? 5432}/${db}`;
-}
-
 export async function pushSecrets(): Promise<{ changed: string[] }> {
   const current = await currentValues();
   const desired = new Map<string, { value: string; kind: Kind; source: string }>();
@@ -195,10 +163,16 @@ export async function pushSecrets(): Promise<{ changed: string[] }> {
     want('VAPID_PUBLIC_KEY', keys.publicKey, 'String', 'generated');
     want('VAPID_PRIVATE_KEY', keys.privateKey, 'SecureString', 'generated');
   }
+  // The production database (Neon): pooled for the functions, direct for migrations.
+  const dbUrl = process.env.PROD_DATABASE_URL || undefined;
+  want('DATABASE_URL', dbUrl, 'SecureString', 'PROD_DATABASE_URL');
+  want(
+    'DATABASE_URL_UNPOOLED',
+    process.env.PROD_DATABASE_URL_UNPOOLED || dbUrl,
+    'SecureString',
+    'PROD_DATABASE_URL_UNPOOLED',
+  );
   // From the stacks.
-  const dbUrl = await databaseUrl();
-  want('DATABASE_URL', dbUrl ?? undefined, 'SecureString', STACKS.base);
-  want('DATABASE_URL_UNPOOLED', dbUrl ?? undefined, 'SecureString', STACKS.base);
   const siteUrl = stackOutputs(STACKS.web)?.SiteUrl;
   want('SITE_URL', siteUrl, 'String', STACKS.web);
   // Push services want a contact: the site's about page (no personal e-mail needed).
@@ -234,7 +208,6 @@ export async function pushSecrets(): Promise<{ changed: string[] }> {
 
 // Run directly (`pnpm aws:secrets`), not when imported by aws-deploy.ts.
 if (process.argv[1] && /aws-secrets\.ts$/.test(process.argv[1])) {
-  console.log(`DB master password: ${await ensureDbPassword()}`);
   console.log(`CloudFront origin secret: ${await ensureOriginSecret()}`);
   const { changed } = await pushSecrets();
   if (changed.length)

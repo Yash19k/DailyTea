@@ -11,7 +11,6 @@ export const STACKS = {
   web: 'dailytea-web',
 } as const;
 export const SSM_PREFIX = '/dailytea/prod/';
-export const DB_PASSWORD_PARAMETER = '/dailytea/db/MASTER_PASSWORD';
 export const ORIGIN_SECRET_PARAMETER = '/dailytea/web/ORIGIN_VERIFY_SECRET';
 export const ROOT = findRepoRoot() ?? process.cwd();
 
@@ -85,20 +84,6 @@ export function stackOutputs(stack: string): Record<string, string> | null {
     if (String((err as { stderr?: unknown }).stderr ?? err).includes('does not exist')) return null;
     throw err;
   }
-}
-
-export function defaultVpcId(): string {
-  const ids = awsJson<string[]>([
-    'ec2',
-    'describe-vpcs',
-    '--filters',
-    'Name=is-default,Values=true',
-    '--query',
-    'Vpcs[].VpcId',
-  ]);
-  if (!ids[0])
-    throw new Error('This region has no default VPC; pass VpcId to the base stack yourself.');
-  return ids[0];
 }
 
 export const templatePath = (...parts: string[]) => join(ROOT, ...parts);
