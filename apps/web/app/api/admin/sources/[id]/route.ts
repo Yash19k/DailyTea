@@ -1,5 +1,5 @@
-import { sourcePatchSchema, updateSource } from '@techpulse/core/admin';
-import { ValidationError } from '@techpulse/core/util';
+import { sourcePatchSchema, updateSource } from '@dailytea/core/admin';
+import { ValidationError } from '@dailytea/core/util';
 import { handle } from '@/lib/api';
 import { requireAdmin } from '@/lib/auth';
 import { readJson } from '@/lib/request';

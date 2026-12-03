@@ -5,7 +5,7 @@ import {
   RANKING_WEIGHT_FIELDS,
   type RankingPreview,
   type RankingWeights,
-} from '@techpulse/core/shared';
+} from '@dailytea/core/shared';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';

@@ -9,7 +9,7 @@ import {
   FEED_WINDOWS,
   parseFeedFilters,
   type FeedFilters,
-} from '@techpulse/core/shared';
+} from '@dailytea/core/shared';
 import { useSearchParams } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { feedHref } from '@/lib/links';

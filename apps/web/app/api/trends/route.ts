@@ -1,4 +1,4 @@
-import { getTrends } from '@techpulse/core/trends';
+import { getTrends } from '@dailytea/core/trends';
 import { handle, SHORT_CACHE } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';

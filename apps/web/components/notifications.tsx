@@ -1,6 +1,6 @@
 'use client';
 
-import { CATEGORIES, CATEGORY_SHORT, type Category, type PushPrefs } from '@techpulse/core/shared';
+import { CATEGORIES, CATEGORY_SHORT, type Category, type PushPrefs } from '@dailytea/core/shared';
 import { Bell, BellRing, Download, Share, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {

@@ -1,4 +1,4 @@
-import { resetEnvCache } from '@techpulse/core/env';
+import { resetEnvCache } from '@dailytea/core/env';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ADMIN_COOKIE,

@@ -1,4 +1,4 @@
-import { NotFoundError, RateLimitError, ValidationError } from '@techpulse/core/util';
+import { NotFoundError, RateLimitError, ValidationError } from '@dailytea/core/util';
 import { describe, expect, it } from 'vitest';
 import { errorResponse, handle } from './api';
 import { entityHref, feedApiUrl, feedHref } from './links';

@@ -1,4 +1,4 @@
-import { isReactionEmoji, type ReactionEmoji } from '@techpulse/core/shared';
+import { isReactionEmoji, type ReactionEmoji } from '@dailytea/core/shared';
 
 /**
  * This device's own reactions, remembered in localStorage so feed cards (shared, cached

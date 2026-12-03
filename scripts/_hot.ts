@@ -1,5 +1,5 @@
-import type { EngagementRefreshResult, RankJobResult } from '@techpulse/core/jobs';
-import { CATEGORY_SHORT } from '@techpulse/core/shared';
+import type { EngagementRefreshResult, RankJobResult } from '@dailytea/core/jobs';
+import { CATEGORY_SHORT } from '@dailytea/core/shared';
 import { printTable } from './_table';
 
 /** One line per engagement refresh: what changed, what was skipped. */

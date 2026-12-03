@@ -6,7 +6,7 @@ import {
   NICKNAME_HEADER,
   normalizeNickname,
   uuidFromBytes,
-} from '@techpulse/core/shared';
+} from '@dailytea/core/shared';
 
 /**
  * This browser's identity (SPEC §11.2): a random device id and an optional nickname, kept

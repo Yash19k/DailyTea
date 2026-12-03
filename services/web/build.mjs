@@ -20,7 +20,7 @@ const skipNext = process.argv.includes('--skip-next');
 if (!skipNext) {
   // One command line: pnpm is a .cmd on Windows (needs a shell), and Node ≥ 24 deprecates an
   // argument array together with `shell` (DEP0190).
-  const res = spawnSync('pnpm --filter @techpulse/web build', {
+  const res = spawnSync('pnpm --filter @dailytea/web build', {
     cwd: repoRoot,
     stdio: 'inherit',
     shell: true,

@@ -1,4 +1,4 @@
-import { CATEGORY_SHORT, CATEGORY_SLUGS, type StoryCardData } from '@techpulse/core/shared';
+import { CATEGORY_SHORT, CATEGORY_SLUGS, type StoryCardData } from '@dailytea/core/shared';
 import Link from 'next/link';
 import { categoryHref, storyPath } from '@/lib/links';
 import { cn } from '@/lib/utils';

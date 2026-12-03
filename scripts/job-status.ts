@@ -3,7 +3,7 @@
  * versions, row counts, and every job's runs in the last N hours (default 24) with failures.
  */
 import './_env';
-import { closeDb, getDb } from '@techpulse/core/db';
+import { closeDb, getDb } from '@dailytea/core/db';
 import { sql } from 'drizzle-orm';
 
 const hours = Number(process.argv[2] ?? 24) || 24;

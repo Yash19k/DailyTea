@@ -22,7 +22,7 @@ import {
   PutParameterCommand,
   SSMClient,
 } from '@aws-sdk/client-ssm';
-import { generateVapidKeys } from '@techpulse/core/push';
+import { generateVapidKeys } from '@dailytea/core/push';
 import {
   DB_PASSWORD_PARAMETER,
   ORIGIN_SECRET_PARAMETER,

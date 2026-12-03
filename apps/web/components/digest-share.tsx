@@ -1,6 +1,6 @@
 'use client';
 
-import { formatDigestDate, type DigestView } from '@techpulse/core/shared';
+import { formatDigestDate, type DigestView } from '@dailytea/core/shared';
 import { Check, Copy, MessageCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ShareButton } from './share-buttons';

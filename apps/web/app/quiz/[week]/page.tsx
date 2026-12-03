@@ -1,5 +1,5 @@
-import { getQuiz } from '@techpulse/core/quiz';
-import { formatDigestDate, isDateString } from '@techpulse/core/shared';
+import { getQuiz } from '@dailytea/core/quiz';
+import { formatDigestDate, isDateString } from '@dailytea/core/shared';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { QuizScreen } from '@/components/quiz-screen';

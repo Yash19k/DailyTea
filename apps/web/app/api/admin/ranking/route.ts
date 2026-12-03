@@ -1,5 +1,5 @@
-import { saveRankingWeights } from '@techpulse/core/admin';
-import { rankingWeightsSchema } from '@techpulse/core/settings';
+import { saveRankingWeights } from '@dailytea/core/admin';
+import { rankingWeightsSchema } from '@dailytea/core/settings';
 import { z } from 'zod';
 import { handle } from '@/lib/api';
 import { requireAdmin } from '@/lib/auth';

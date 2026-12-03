@@ -1,6 +1,6 @@
-import { recordDigestShare } from '@techpulse/core/digest';
-import { enforceRateLimit } from '@techpulse/core/group';
-import { NICKNAME_MAX, normalizeNickname } from '@techpulse/core/shared';
+import { recordDigestShare } from '@dailytea/core/digest';
+import { enforceRateLimit } from '@dailytea/core/group';
+import { NICKNAME_MAX, normalizeNickname } from '@dailytea/core/shared';
 import { z } from 'zod';
 import { handle } from '@/lib/api';
 import { readJson, requester } from '@/lib/request';

@@ -1,13 +1,13 @@
-import { userAgent } from '@techpulse/core/env';
-import { getSourcesHealth } from '@techpulse/core/feed';
-import { CHIP_THRESHOLDS } from '@techpulse/core/ranking';
-import { getSetting } from '@techpulse/core/settings';
+import { userAgent } from '@dailytea/core/env';
+import { getSourcesHealth } from '@dailytea/core/feed';
+import { CHIP_THRESHOLDS } from '@dailytea/core/ranking';
+import { getSetting } from '@dailytea/core/settings';
 import {
   CATEGORY_SHORT,
   type Category,
   type SourceHealth,
   type SourceHealthStatus,
-} from '@techpulse/core/shared';
+} from '@dailytea/core/shared';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { ExternalLink } from '@/components/external-link';

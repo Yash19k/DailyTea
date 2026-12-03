@@ -5,8 +5,8 @@
  * --merge-all), score everything and print the top 10 with their why-hot chips.
  */
 import './_env';
-import { closeDb } from '@techpulse/core/db';
-import { refreshEngagement, runJob, runRank, summarizeRank } from '@techpulse/core/jobs';
+import { closeDb } from '@dailytea/core/db';
+import { refreshEngagement, runJob, runRank, summarizeRank } from '@dailytea/core/jobs';
 import { printEngagement, printHotReport } from './_hot';
 import { hasFlag } from './_table';
 

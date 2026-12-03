@@ -1,5 +1,5 @@
-import { getDb } from '@techpulse/core/db';
-import { getLogger } from '@techpulse/core/util';
+import { getDb } from '@dailytea/core/db';
+import { getLogger } from '@dailytea/core/util';
 import { sql } from 'drizzle-orm';
 
 export const dynamic = 'force-dynamic';

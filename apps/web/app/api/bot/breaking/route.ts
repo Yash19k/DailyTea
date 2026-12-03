@@ -1,4 +1,4 @@
-import { botBreakingStory, recordBotBreakingPost } from '@techpulse/core/admin';
+import { botBreakingStory, recordBotBreakingPost } from '@dailytea/core/admin';
 import { z } from 'zod';
 import { handle } from '@/lib/api';
 import { requireCaller } from '@/lib/auth';

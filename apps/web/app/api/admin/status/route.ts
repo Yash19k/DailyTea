@@ -1,5 +1,5 @@
-import { getBotStatus, llmUsageView, recentJobRuns, adminSources } from '@techpulse/core/admin';
-import { getSetting } from '@techpulse/core/settings';
+import { getBotStatus, llmUsageView, recentJobRuns, adminSources } from '@dailytea/core/admin';
+import { getSetting } from '@dailytea/core/settings';
 import { handle } from '@/lib/api';
 import { requireAdmin } from '@/lib/auth';
 

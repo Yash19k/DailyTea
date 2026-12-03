@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { findRepoRoot } from '@techpulse/core/util';
+import { findRepoRoot } from '@dailytea/core/util';
 
 /**
  * Sets KEY=value lines in the repo-root .env.local. Existing non-empty values are kept

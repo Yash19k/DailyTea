@@ -42,8 +42,8 @@ scripts/             CLI scripts (tsx); import "./_env" first
 docs/                architecture.md (Mermaid) + screenshots/ used by README.md
 ```
 
-Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.json `exports: "./*"`),
-`@techpulse/core/env` to env.ts. Client components may only import `@techpulse/core/shared`.
+Imports: `@dailytea/core/<folder>` resolves to `<folder>/index.ts` (package.json `exports: "./*"`),
+`@dailytea/core/env` to env.ts. Client components may only import `@dailytea/core/shared`.
 
 ## Commands (run from repo root)
 
@@ -86,7 +86,7 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 - Feed filters live in the URL (`parseFeedFilters` / `feedFiltersToQuery` in `shared/feed.ts`); on `/` client components change them with `history.pushState` (`FilterLink`), so every view stays linkable.
 - Every LLM call goes through `llm/client.ts` (caps, usage, backoff, zod) and must have a fallback.
 - LLM calls happen in jobs or after a user's tap, never on a page view: the story page only shows cached summaries. Summaries go through `summaries/service.ts` (cache-first; smart model → fast model → excerpt).
-- POST bodies go through `readJson` (`apps/web/lib/request.ts`): 415 unless `application/json`, which is the CSRF defence. Identity is `requester(req)` (device id + nickname headers, cookie fallback); limits use `enforceRateLimit` from `@techpulse/core/group`.
+- POST bodies go through `readJson` (`apps/web/lib/request.ts`): 415 unless `application/json`, which is the CSRF defence. Identity is `requester(req)` (device id + nickname headers, cookie fallback); limits use `enforceRateLimit` from `@dailytea/core/group`.
 - Share messages are built in the browser inside the tap (`shared/whatsapp.ts`), never fetched first: `navigator.share` / `window.open` need the user gesture.
 - Tests never call real LLMs: both Vitest configs force `LLM_PROVIDER=mock` / `EMBEDDING_PROVIDER=mock`. Swap providers with `setLLMProvidersForTesting`, script replies with `setMockResponder(feature, fn)`.
 - Tests live next to code as `*.test.ts`; DB integration tests are `*.int.test.ts` and use `TEST_DATABASE_URL` (`test/db.ts#resetDb` between tests). Parser tests use small synthetic fixtures, never saved copies of real pages.

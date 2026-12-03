@@ -1,4 +1,4 @@
-import { getTop5 } from '@techpulse/core/feed';
+import { getTop5 } from '@dailytea/core/feed';
 import { handle, SHORT_CACHE } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';

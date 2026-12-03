@@ -80,7 +80,7 @@ Status legend: `[ ]` todo · `[x]` done · `[~]` built but not yet verified live
 ## Phase 7 — AWS deploy (RDS + Lambda + CloudFront)
 
 - [x] `infra/base.yaml` (`pnpm deploy:base`): RDS PostgreSQL 18.7 db.t4g.micro (pgvector 0.8.6, TLS forced, public endpoint, deletion protection, snapshot on delete), artifacts bucket, `techpulse-alerts` SNS topic, `techpulse-monthly` AWS Budget ($5, actual 80 % + forecast 100 %)
-- [x] `services/jobs`: thin handlers (`ingestDispatch`, `ingestWorker`, `processWorker`, generic `scheduled` with `JOB_NAME`), esbuild bundle + jsdom copied from the lockfile install, SSM loader (`@techpulse/core/aws`, once per cold start)
+- [x] `services/jobs`: thin handlers (`ingestDispatch`, `ingestWorker`, `processWorker`, generic `scheduled` with `JOB_NAME`), esbuild bundle + jsdom copied from the lockfile install, SSM loader (`@dailytea/core/aws`, once per cold start)
 - [x] `services/jobs/template.yaml`: 8 functions for the Phase 7 jobs (Phase 8 adds digest, trends, quiz and admin-run), ScheduleV2 in Asia/Kolkata, IngestQueue/ProcessQueue + DLQs, reserved concurrency 3/2, 14-day log groups, metric-math alarms → SNS
 - [x] `cleanup` job (SPEC §12 pruning + closing runs that never finished)
 - [x] `services/web`: Next standalone on Lambda + Lambda Web Adapter (streaming function URL) behind CloudFront; origin secret header checked in `middleware.ts`; viewer IP from a CloudFront function

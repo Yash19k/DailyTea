@@ -1,5 +1,5 @@
-import { listDigests } from '@techpulse/core/digest';
-import { formatDigestDate, isDateString } from '@techpulse/core/shared';
+import { listDigests } from '@dailytea/core/digest';
+import { formatDigestDate, isDateString } from '@dailytea/core/shared';
 import { Check } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';

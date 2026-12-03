@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { getEnv } from '@techpulse/core/env';
-import { UnauthorizedError } from '@techpulse/core/util';
+import { getEnv } from '@dailytea/core/env';
+import { UnauthorizedError } from '@dailytea/core/util';
 
 /**
  * Server-only credentials (SPEC §8.4, §11.7):

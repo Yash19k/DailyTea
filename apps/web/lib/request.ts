@@ -1,6 +1,6 @@
 import { isIP } from 'node:net';
-import { isStoryId, resolveMergedClusterId } from '@techpulse/core/feed';
-import type { Requester } from '@techpulse/core/group';
+import { isStoryId, resolveMergedClusterId } from '@dailytea/core/feed';
+import type { Requester } from '@dailytea/core/group';
 import {
   DEVICE_COOKIE,
   DEVICE_HEADER,
@@ -8,9 +8,9 @@ import {
   NICKNAME_COOKIE,
   NICKNAME_HEADER,
   normalizeNickname,
-} from '@techpulse/core/shared';
-import { getEnv } from '@techpulse/core/env';
-import { AppError, NotFoundError, ValidationError } from '@techpulse/core/util';
+} from '@dailytea/core/shared';
+import { getEnv } from '@dailytea/core/env';
+import { AppError, NotFoundError, ValidationError } from '@dailytea/core/util';
 import type { z } from 'zod';
 
 /** Request parsing for route handlers (server only). */

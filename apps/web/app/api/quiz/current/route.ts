@@ -1,4 +1,4 @@
-import { getQuiz, quizLeaderboard, quizView } from '@techpulse/core/quiz';
+import { getQuiz, quizLeaderboard, quizView } from '@dailytea/core/quiz';
 import { handle } from '@/lib/api';
 import { requester } from '@/lib/request';
 

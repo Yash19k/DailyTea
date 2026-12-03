@@ -1,6 +1,6 @@
 'use client';
 
-import type { LastShared, StoryCardData } from '@techpulse/core/shared';
+import type { LastShared, StoryCardData } from '@dailytea/core/shared';
 import { Copy, MessageCircle, Sparkles } from 'lucide-react';
 import { useState, type ComponentProps } from 'react';
 import { cn } from '@/lib/utils';

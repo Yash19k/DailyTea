@@ -8,7 +8,7 @@ import {
   type FeedFilters,
   type FeedPage,
   type StoryCardData,
-} from '@techpulse/core/shared';
+} from '@dailytea/core/shared';
 import { keepPreviousData, useInfiniteQuery, type InfiniteData } from '@tanstack/react-query';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef } from 'react';

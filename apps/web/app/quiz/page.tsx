@@ -1,4 +1,4 @@
-import { getQuiz } from '@techpulse/core/quiz';
+import { getQuiz } from '@dailytea/core/quiz';
 import type { Metadata } from 'next';
 import { NoQuizYet, QuizScreen } from '@/components/quiz-screen';
 

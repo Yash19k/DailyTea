@@ -2,7 +2,7 @@
 import { execFileSync, spawnSync, type SpawnSyncOptions } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { findRepoRoot } from '@techpulse/core/util';
+import { findRepoRoot } from '@dailytea/core/util';
 
 export const REGION = process.env.AWS_REGION || 'ap-south-1';
 export const STACKS = {

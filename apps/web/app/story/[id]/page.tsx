@@ -1,5 +1,5 @@
-import { getStory, isStoryId, type StoryLookup } from '@techpulse/core/feed';
-import { reactionState } from '@techpulse/core/group';
+import { getStory, isStoryId, type StoryLookup } from '@dailytea/core/feed';
+import { reactionState } from '@dailytea/core/group';
 import {
   CATEGORY_SHORT,
   DEVICE_COOKIE,
@@ -7,7 +7,7 @@ import {
   REACTION_META,
   type StoryDetail,
   type StorySource,
-} from '@techpulse/core/shared';
+} from '@dailytea/core/shared';
 import { ArrowLeft, Copy, MessageCircle } from 'lucide-react';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';

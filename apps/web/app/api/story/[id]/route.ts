@@ -1,5 +1,5 @@
-import { getStory, isStoryId } from '@techpulse/core/feed';
-import { NotFoundError } from '@techpulse/core/util';
+import { getStory, isStoryId } from '@dailytea/core/feed';
+import { NotFoundError } from '@dailytea/core/util';
 import { handle, SHORT_CACHE } from '@/lib/api';
 
 export const dynamic = 'force-dynamic';

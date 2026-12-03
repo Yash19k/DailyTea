@@ -1,5 +1,5 @@
-import { enforceRateLimit } from '@techpulse/core/group';
-import { UnauthorizedError } from '@techpulse/core/util';
+import { enforceRateLimit } from '@dailytea/core/group';
+import { UnauthorizedError } from '@dailytea/core/util';
 import { z } from 'zod';
 import { handle } from '@/lib/api';
 import { adminCookieHeader, createAdminSession, isAdminToken } from '@/lib/auth';

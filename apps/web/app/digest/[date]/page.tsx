@@ -1,12 +1,12 @@
-import { getDigest } from '@techpulse/core/digest';
-import { getEnv } from '@techpulse/core/env';
+import { getDigest } from '@dailytea/core/digest';
+import { getEnv } from '@dailytea/core/env';
 import {
   CATEGORY_SHORT,
   formatDigestDate,
   istDateString,
   type DigestView,
-} from '@techpulse/core/shared';
-import { NotFoundError, ValidationError } from '@techpulse/core/util';
+} from '@dailytea/core/shared';
+import { NotFoundError, ValidationError } from '@dailytea/core/util';
 import { Archive, TrendingUp } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';

@@ -1,5 +1,5 @@
 {
-  "name": "@techpulse/web-lambda",
+  "name": "@dailytea/web-lambda",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@techpulse/core": "workspace:*"
+    "@dailytea/core": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

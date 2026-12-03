@@ -3,8 +3,8 @@
  * job_runs exactly like the Lambda would. `pnpm job` alone lists the jobs.
  */
 import './_env';
-import { closeDb } from '@techpulse/core/db';
-import { isJobName, JOBS, runJob } from '@techpulse/core/jobs';
+import { closeDb } from '@dailytea/core/db';
+import { isJobName, JOBS, runJob } from '@dailytea/core/jobs';
 
 const name = process.argv[2];
 if (!name || !isJobName(name)) {

@@ -35,7 +35,7 @@ const nextConfig: NextConfig = {
   // lint pass runs from apps/web and can't resolve that config's Next.js settings.
   eslint: { ignoreDuringBuilds: true },
   // packages/core ships TypeScript source.
-  transpilePackages: ['@techpulse/core'],
+  transpilePackages: ['@dailytea/core'],
   // Node-only libraries: keep them out of the server bundle and require() them at runtime.
   serverExternalPackages: [
     'pg',

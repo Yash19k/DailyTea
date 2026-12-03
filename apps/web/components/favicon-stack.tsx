@@ -1,4 +1,4 @@
-import { CARD_MAX_OUTLETS, type OutletRef } from '@techpulse/core/shared';
+import { CARD_MAX_OUTLETS, type OutletRef } from '@dailytea/core/shared';
 import { faviconSrc } from '@/lib/links';
 import { cn } from '@/lib/utils';
 

@@ -1,5 +1,5 @@
-import { getFeed, getTop5 } from '@techpulse/core/feed';
-import { feedFiltersKey, parseFeedFilters } from '@techpulse/core/shared';
+import { getFeed, getTop5 } from '@dailytea/core/feed';
+import { feedFiltersKey, parseFeedFilters } from '@dailytea/core/shared';
 import { Feed } from '@/components/feed';
 import { FeedControls } from '@/components/feed-controls';
 import { Top5Strip } from '@/components/top5-strip';

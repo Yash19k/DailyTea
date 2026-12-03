@@ -1,6 +1,6 @@
-import { enforceRateLimit, setReaction } from '@techpulse/core/group';
-import { REACTION_EMOJIS } from '@techpulse/core/shared';
-import { ValidationError } from '@techpulse/core/util';
+import { enforceRateLimit, setReaction } from '@dailytea/core/group';
+import { REACTION_EMOJIS } from '@dailytea/core/shared';
+import { ValidationError } from '@dailytea/core/util';
 import { z } from 'zod';
 import { handle } from '@/lib/api';
 import { forStory, readJson, requester } from '@/lib/request';

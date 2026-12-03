@@ -1,4 +1,4 @@
-import { ADMIN_ACTION_INFO, type AdminAction } from '@techpulse/core/shared';
+import { ADMIN_ACTION_INFO, type AdminAction } from '@dailytea/core/shared';
 import { z } from 'zod';
 import { handle } from '@/lib/api';
 import { requireAdmin } from '@/lib/auth';

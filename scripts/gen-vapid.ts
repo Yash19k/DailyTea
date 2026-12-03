@@ -3,7 +3,7 @@
  * Without flags it prints both keys. `--write` stores them in the root .env.local
  * (only if empty, unless --force) and prints just the public key.
  */
-import { generateVapidKeys } from '@techpulse/core/push';
+import { generateVapidKeys } from '@dailytea/core/push';
 import { setEnvLocalValues } from './_dotenv';
 import { hasFlag } from './_table';
 

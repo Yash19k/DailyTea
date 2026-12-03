@@ -4,8 +4,8 @@
  * (never weight, enabled, cadence or caps, which admin owns).
  */
 import './_env';
-import { closeDb } from '@techpulse/core/db';
-import { seedSources } from '@techpulse/core/sources';
+import { closeDb } from '@dailytea/core/db';
+import { seedSources } from '@dailytea/core/sources';
 import { hasFlag } from './_table';
 
 try {

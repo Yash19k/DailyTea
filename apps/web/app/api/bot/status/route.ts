@@ -1,4 +1,4 @@
-import { botReportSchema, recordBotStatus } from '@techpulse/core/admin';
+import { botReportSchema, recordBotStatus } from '@dailytea/core/admin';
 import { handle } from '@/lib/api';
 import { requireCaller } from '@/lib/auth';
 import { readJson } from '@/lib/request';

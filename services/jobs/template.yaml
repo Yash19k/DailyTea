@@ -2,7 +2,7 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >-
   TechPulse jobs (SPEC 13.1): ingest dispatch + queue workers, scheduled pipeline jobs,
-  DLQs and alarms. Build with `pnpm --filter @techpulse/jobs build`, deploy with
+  DLQs and alarms. Build with `pnpm --filter @dailytea/jobs build`, deploy with
   `pnpm deploy:jobs`. Needs the techpulse-base stack (alerts topic) first.
 
 Parameters:

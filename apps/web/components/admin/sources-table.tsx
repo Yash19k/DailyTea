@@ -5,7 +5,7 @@ import {
   SOURCE_WEIGHT_MIN,
   type AdminSource,
   type AdminSourceState,
-} from '@techpulse/core/shared';
+} from '@dailytea/core/shared';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { TimeAgo } from '@/components/time-ago';

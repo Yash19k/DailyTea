@@ -1,5 +1,5 @@
-import { getDigest } from '@techpulse/core/digest';
-import { ValidationError } from '@techpulse/core/util';
+import { getDigest } from '@dailytea/core/digest';
+import { ValidationError } from '@dailytea/core/util';
 import { handle, SHORT_CACHE } from '@/lib/api';
 import { caller } from '@/lib/auth';
 

@@ -1,6 +1,6 @@
-import type { Quiz } from '@techpulse/core/db';
-import { listQuizzes, quizLeaderboard, quizView } from '@techpulse/core/quiz';
-import { DEVICE_COOKIE, formatDigestDate, isDeviceId } from '@techpulse/core/shared';
+import type { Quiz } from '@dailytea/core/db';
+import { listQuizzes, quizLeaderboard, quizView } from '@dailytea/core/quiz';
+import { DEVICE_COOKIE, formatDigestDate, isDeviceId } from '@dailytea/core/shared';
 import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { siteUrl } from '@/lib/server';

@@ -1,5 +1,5 @@
 {
-  "name": "@techpulse/jobs",
+  "name": "@dailytea/jobs",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-sqs": "3.1184.0",
-    "@techpulse/core": "workspace:*",
+    "@dailytea/core": "workspace:*",
     "zod": "^4.6.7"
   },
   "devDependencies": {

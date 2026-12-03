@@ -4,7 +4,7 @@
  */
 import './_env';
 import pg from 'pg';
-import { runMigrations } from '@techpulse/core/db';
+import { runMigrations } from '@dailytea/core/db';
 import { assertLocalDatabase } from './_local';
 
 const url = process.env.DATABASE_URL ?? '';

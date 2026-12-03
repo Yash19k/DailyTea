@@ -98,12 +98,12 @@ async function deployBase() {
 }
 
 async function deployJobs() {
-  run('pnpm', ['--filter', '@techpulse/jobs', 'build']);
+  run('pnpm', ['--filter', '@dailytea/jobs', 'build']);
   samDeploy('jobs', [`ConfigVersion=${await configVersion()}`]);
 }
 
 async function buildAndDeployWeb(siteUrl: string | undefined, cdn: 'true' | 'false') {
-  run('pnpm', ['--filter', '@techpulse/web-lambda', 'build'], {
+  run('pnpm', ['--filter', '@dailytea/web-lambda', 'build'], {
     env: siteUrl ? { SITE_URL: siteUrl } : {},
   });
   samDeploy('web', [`EnableCdn=${cdn}`, `ConfigVersion=${await configVersion()}`]);

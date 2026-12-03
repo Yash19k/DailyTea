@@ -1,5 +1,5 @@
 // Bundles the Lambda handlers into dist/ for `sam deploy` (CodeUri: dist/).
-// esbuild inlines @techpulse/core and its dependencies. jsdom stays external (it loads
+// esbuild inlines @dailytea/core and its dependencies. jsdom stays external (it loads
 // files by path at runtime), so its installed package and dependencies are copied into
 // dist/node_modules from the workspace's node_modules: the lockfile's versions, no network.
 import {

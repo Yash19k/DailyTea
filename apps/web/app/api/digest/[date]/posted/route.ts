@@ -1,4 +1,4 @@
-import { markDigestPosted } from '@techpulse/core/digest';
+import { markDigestPosted } from '@dailytea/core/digest';
 import { z } from 'zod';
 import { handle } from '@/lib/api';
 import { requireCaller } from '@/lib/auth';

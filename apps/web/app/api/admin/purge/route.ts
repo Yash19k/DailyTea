@@ -1,4 +1,4 @@
-import { purgeByNickname } from '@techpulse/core/group';
+import { purgeByNickname } from '@dailytea/core/group';
 import { z } from 'zod';
 import { handle } from '@/lib/api';
 import { requireAdmin } from '@/lib/auth';

@@ -1,12 +1,12 @@
-import { enforceRateLimit } from '@techpulse/core/group';
+import { enforceRateLimit } from '@dailytea/core/group';
 import {
   deletePushSubscription,
   pushConfigured,
   pushPrefsSchema,
   pushSubscriptionSchema,
   savePushSubscription,
-} from '@techpulse/core/push';
-import { AppError } from '@techpulse/core/util';
+} from '@dailytea/core/push';
+import { AppError } from '@dailytea/core/util';
 import { z } from 'zod';
 import { handle } from '@/lib/api';
 import { caller } from '@/lib/auth';

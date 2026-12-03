@@ -7,7 +7,7 @@ import {
   waMeUrl,
   type LastShared,
   type StoryCardData,
-} from '@techpulse/core/shared';
+} from '@dailytea/core/shared';
 import { Check, X } from 'lucide-react';
 import {
   createContext,

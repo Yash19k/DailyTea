@@ -3,7 +3,7 @@
  * server.js). Loads /techpulse/prod/* from SSM into process.env (SPEC §13.3), then starts
  * the Next.js server, which Lambda Web Adapter proxies requests to.
  */
-import { loadSsmEnv } from '@techpulse/core/aws';
+import { loadSsmEnv } from '@dailytea/core/aws';
 
 const started = Date.now();
 const names = await loadSsmEnv();

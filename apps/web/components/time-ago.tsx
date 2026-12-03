@@ -1,6 +1,6 @@
 'use client';
 
-import { formatIstDateTime, timeAgo } from '@techpulse/core/shared';
+import { formatIstDateTime, timeAgo } from '@dailytea/core/shared';
 import { useNow } from './providers';
 
 /** "3h ago", with the exact IST time on hover and in `dateTime`. */

@@ -4,7 +4,7 @@
  * place before any core module reads it.)
  */
 import pretty from 'pino-pretty';
-import { configureLogger, loadLocalEnv } from '@techpulse/core/util';
+import { configureLogger, loadLocalEnv } from '@dailytea/core/util';
 
 // `pnpm prod …` has already loaded production config from SSM: .env.local must not fill gaps.
 if (process.env.TECHPULSE_PROD !== '1') loadLocalEnv();

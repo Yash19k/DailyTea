@@ -1,4 +1,4 @@
-import { AppError, getLogger, RateLimitError } from '@techpulse/core/util';
+import { AppError, getLogger, RateLimitError } from '@dailytea/core/util';
 
 /**
  * Route-handler helpers: every error leaves as `{ error: { code, message } }` (SPEC §8.4).

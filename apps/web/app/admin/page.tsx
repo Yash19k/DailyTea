@@ -5,10 +5,10 @@ import {
   llmUsageView,
   rankingPreview,
   recentJobRuns,
-} from '@techpulse/core/admin';
-import { DEFAULT_RANKING_WEIGHTS } from '@techpulse/core/ranking';
-import { getSetting } from '@techpulse/core/settings';
-import type { BotStatusView, JobRunView, LlmUsageView } from '@techpulse/core/shared';
+} from '@dailytea/core/admin';
+import { DEFAULT_RANKING_WEIGHTS } from '@dailytea/core/ranking';
+import { getSetting } from '@dailytea/core/settings';
+import type { BotStatusView, JobRunView, LlmUsageView } from '@dailytea/core/shared';
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';

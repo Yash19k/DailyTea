@@ -8,7 +8,7 @@
  *   pnpm prod hot [flags]      ranking report (pnpm report:hot)
  *   pnpm prod status [hours]   versions, counts and job runs (default: last 24 h)
  */
-import { loadSsmEnv } from '@techpulse/core/aws';
+import { loadSsmEnv } from '@dailytea/core/aws';
 import { REGION, SSM_PREFIX } from './_aws';
 
 const [command, ...rest] = process.argv.slice(2);
@@ -36,7 +36,7 @@ if (!names.includes('DATABASE_URL')) {
 console.log(`Production config: ${names.length} parameters from ${SSM_PREFIX}`);
 
 if (command === 'migrate') {
-  const { runMigrations } = await import('@techpulse/core/db');
+  const { runMigrations } = await import('@dailytea/core/db');
   await runMigrations();
   console.log('✔ migrations applied');
 } else {

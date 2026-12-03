@@ -1,4 +1,4 @@
-import { getTrends, type Trend } from '@techpulse/core/trends';
+import { getTrends, type Trend } from '@dailytea/core/trends';
 import { TrendingUp } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';

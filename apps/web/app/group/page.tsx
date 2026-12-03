@@ -1,4 +1,4 @@
-import { GROUP_PICKS_HOURS, groupPicks, shareHistory } from '@techpulse/core/group';
+import { GROUP_PICKS_HOURS, groupPicks, shareHistory } from '@dailytea/core/group';
 import { Bot, Copy, MessageCircle } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';

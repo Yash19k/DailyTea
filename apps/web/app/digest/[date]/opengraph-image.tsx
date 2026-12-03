@@ -1,6 +1,6 @@
-import { getDigest } from '@techpulse/core/digest';
-import { formatDigestDate, type DigestView } from '@techpulse/core/shared';
-import { getLogger } from '@techpulse/core/util';
+import { getDigest } from '@dailytea/core/digest';
+import { formatDigestDate, type DigestView } from '@dailytea/core/shared';
+import { getLogger } from '@dailytea/core/util';
 import { ImageResponse } from 'next/og';
 
 /**

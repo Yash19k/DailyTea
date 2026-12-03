@@ -9,9 +9,9 @@
  * with the current rules and CLUSTER_HIGH / CLUSTER_LOW.
  */
 import './_env';
-import { closeDb, getDb } from '@techpulse/core/db';
-import { getEnv } from '@techpulse/core/env';
-import { processAll } from '@techpulse/core/jobs';
+import { closeDb, getDb } from '@dailytea/core/db';
+import { getEnv } from '@dailytea/core/env';
+import { processAll } from '@dailytea/core/jobs';
 import {
   clusterThresholds,
   extractEntities,
@@ -20,7 +20,7 @@ import {
   matchRule,
   titleTokens,
   type LexicalSignals,
-} from '@techpulse/core/pipeline';
+} from '@dailytea/core/pipeline';
 import { sql } from 'drizzle-orm';
 import { assertLocalDatabase } from './_local';
 import { argValue, hasFlag, printTable } from './_table';

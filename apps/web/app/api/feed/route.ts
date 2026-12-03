@@ -1,4 +1,4 @@
-import { feedRequest, getFeed } from '@techpulse/core/feed';
+import { feedRequest, getFeed } from '@dailytea/core/feed';
 import type { NextRequest } from 'next/server';
 import { handle, SHORT_CACHE } from '@/lib/api';
 

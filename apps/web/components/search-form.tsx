@@ -1,6 +1,6 @@
 'use client';
 
-import { defaultWindowFor, FEED_QUERY_MAX } from '@techpulse/core/shared';
+import { defaultWindowFor, FEED_QUERY_MAX } from '@dailytea/core/shared';
 import { Search } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState, type ChangeEvent, type FormEvent } from 'react';

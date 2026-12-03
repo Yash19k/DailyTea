@@ -1,4 +1,4 @@
-import { resetEnvCache } from '@techpulse/core/env';
+import { resetEnvCache } from '@dailytea/core/env';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { clientIp, readJson, requester } from './request';

@@ -1,4 +1,4 @@
-import { getFavicon, normalizeFaviconDomain } from '@techpulse/core/feed';
+import { getFavicon, normalizeFaviconDomain } from '@dailytea/core/feed';
 import type { NextRequest } from 'next/server';
 import { errorResponse, handle } from '@/lib/api';
 

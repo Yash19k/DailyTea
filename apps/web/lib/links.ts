@@ -4,7 +4,7 @@ import {
   feedFiltersToQuery,
   type Category,
   type FeedFilters,
-} from '@techpulse/core/shared';
+} from '@dailytea/core/shared';
 
 /** URLs the UI links to (client-safe). */
 

@@ -5,9 +5,9 @@
  * 80% of non-skipped sources return items.
  */
 import './_env';
-import type { Source } from '@techpulse/core/db';
-import { FETCHERS, seedConfigFor, SOURCES, type SourceDefinition } from '@techpulse/core/sources';
-import { getLogger, mapLimit } from '@techpulse/core/util';
+import type { Source } from '@dailytea/core/db';
+import { FETCHERS, seedConfigFor, SOURCES, type SourceDefinition } from '@dailytea/core/sources';
+import { getLogger, mapLimit } from '@dailytea/core/util';
 import { argValue, hasFlag, printTable } from './_table';
 
 const only = argValue('only')

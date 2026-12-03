@@ -1,6 +1,6 @@
-import { answerChat, chatRequestSchema, loadChatContext } from '@techpulse/core/chat';
-import { enforceRateLimit } from '@techpulse/core/group';
-import { getLogger } from '@techpulse/core/util';
+import { answerChat, chatRequestSchema, loadChatContext } from '@dailytea/core/chat';
+import { enforceRateLimit } from '@dailytea/core/group';
+import { getLogger } from '@dailytea/core/util';
 import { handle } from '@/lib/api';
 import { forStory, readJson, requester } from '@/lib/request';
 

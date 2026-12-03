@@ -1,12 +1,12 @@
 /**
  * Lambda handlers (SPEC §13.1). Thin on purpose: each one loads the SSM parameters once
- * per cold start, then calls a job in @techpulse/core. Every run is recorded in job_runs
+ * per cold start, then calls a job in @dailytea/core. Every run is recorded in job_runs
  * by runJob, and errors are re-thrown so Lambda counts them for the CloudWatch alarm.
  */
 import type { SQSEvent } from 'aws-lambda';
-import { loadSsmEnv } from '@techpulse/core/aws';
-import { REMOTE_JOBS } from '@techpulse/core/admin';
-import { requireEnv } from '@techpulse/core/env';
+import { loadSsmEnv } from '@dailytea/core/aws';
+import { REMOTE_JOBS } from '@dailytea/core/admin';
+import { requireEnv } from '@dailytea/core/env';
 import {
   isJobName,
   JOBS,
@@ -15,8 +15,8 @@ import {
   runJob,
   selectDueSources,
   selectStaleUnprocessed,
-} from '@techpulse/core/jobs';
-import { getLogger } from '@techpulse/core/util';
+} from '@dailytea/core/jobs';
+import { getLogger } from '@dailytea/core/util';
 import { ingestMessage, parseMessage, processMessage, sendJson } from './queue';
 
 /**

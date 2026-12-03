@@ -1,6 +1,6 @@
-import { enforceRateLimit } from '@techpulse/core/group';
-import { answerQuizQuestion } from '@techpulse/core/quiz';
-import { NotFoundError, ValidationError } from '@techpulse/core/util';
+import { enforceRateLimit } from '@dailytea/core/group';
+import { answerQuizQuestion } from '@dailytea/core/quiz';
+import { NotFoundError, ValidationError } from '@dailytea/core/util';
 import { z } from 'zod';
 import { handle } from '@/lib/api';
 import { readJson, requester } from '@/lib/request';

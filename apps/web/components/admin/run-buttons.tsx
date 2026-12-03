@@ -5,7 +5,7 @@ import {
   ADMIN_ACTION_ORDER,
   type AdminAction,
   type TriggerResult,
-} from '@techpulse/core/shared';
+} from '@dailytea/core/shared';
 import { Play, RefreshCw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';

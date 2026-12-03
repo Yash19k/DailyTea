@@ -1,6 +1,6 @@
-import { getEnv } from '@techpulse/core/env';
-import { getFeedMeta } from '@techpulse/core/feed';
-import { getLogger } from '@techpulse/core/util';
+import { getEnv } from '@dailytea/core/env';
+import { getFeedMeta } from '@dailytea/core/feed';
+import { getLogger } from '@dailytea/core/util';
 import type { Metadata, Viewport } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';

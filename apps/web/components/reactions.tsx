@@ -5,7 +5,7 @@ import {
   REACTION_META,
   type ReactionCounts,
   type ReactionEmoji,
-} from '@techpulse/core/shared';
+} from '@dailytea/core/shared';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { postJson } from '@/lib/client-api';
 import {

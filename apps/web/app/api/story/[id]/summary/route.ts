@@ -1,6 +1,6 @@
-import { enforceRateLimit } from '@techpulse/core/group';
-import { SUMMARY_MODES } from '@techpulse/core/shared';
-import { getSummary } from '@techpulse/core/summaries';
+import { enforceRateLimit } from '@dailytea/core/group';
+import { SUMMARY_MODES } from '@dailytea/core/shared';
+import { getSummary } from '@dailytea/core/summaries';
 import { z } from 'zod';
 import { handle } from '@/lib/api';
 import { forStory, readJson, requester } from '@/lib/request';

@@ -1,4 +1,4 @@
-import { DEFAULT_PUSH_PREFS, type PushPrefs } from '@techpulse/core/shared';
+import { DEFAULT_PUSH_PREFS, type PushPrefs } from '@dailytea/core/shared';
 import { postJson } from './client-api';
 import { identityHeaders } from './device';
 

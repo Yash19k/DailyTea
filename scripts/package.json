@@ -1,5 +1,5 @@
 {
-  "name": "@techpulse/scripts",
+  "name": "@dailytea/scripts",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-ssm": "3.1184.0",
-    "@techpulse/core": "workspace:*",
+    "@dailytea/core": "workspace:*",
     "pino-pretty": "^13.2.0",
     "pg": "^8.23.1"
   },

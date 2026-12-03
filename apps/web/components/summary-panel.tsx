@@ -9,7 +9,7 @@ import {
   type AiSummary,
   type PanelSummaryMode,
   type SummaryView,
-} from '@techpulse/core/shared';
+} from '@dailytea/core/shared';
 import { useQuery } from '@tanstack/react-query';
 import { RotateCw, Sparkles } from 'lucide-react';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';

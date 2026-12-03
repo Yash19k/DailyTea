@@ -7,7 +7,7 @@
  * top 10 hot stories with their why-hot chips.
  */
 import './_env';
-import { articles, closeDb, getDb } from '@techpulse/core/db';
+import { articles, closeDb, getDb } from '@dailytea/core/db';
 import {
   processAll,
   refreshEngagement,
@@ -16,10 +16,10 @@ import {
   runRank,
   summarizeIngest,
   summarizeRank,
-} from '@techpulse/core/jobs';
-import { llmStatus } from '@techpulse/core/llm';
-import { classifyPending } from '@techpulse/core/pipeline';
-import { seedSources } from '@techpulse/core/sources';
+} from '@dailytea/core/jobs';
+import { llmStatus } from '@dailytea/core/llm';
+import { classifyPending } from '@dailytea/core/pipeline';
+import { seedSources } from '@dailytea/core/sources';
 import { sql } from 'drizzle-orm';
 import { printEngagement, printHotReport } from './_hot';
 import { argValue, hasFlag, printTable } from './_table';

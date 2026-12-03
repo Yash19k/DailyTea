@@ -1,4 +1,4 @@
-import type { TopPick, Top5 } from '@techpulse/core/shared';
+import type { TopPick, Top5 } from '@dailytea/core/shared';
 import { Copy, MessageCircle } from 'lucide-react';
 import Link from 'next/link';
 import { storyPath } from '@/lib/links';

@@ -7,10 +7,10 @@ import {
   summaries,
   topPicks,
   trends,
-} from '@techpulse/core/db';
-import { refreshCluster } from '@techpulse/core/pipeline';
-import { weekStartOf, type Category } from '@techpulse/core/shared';
-import { addArticle, addCluster, addSource, resetDb } from '@techpulse/core/test';
+} from '@dailytea/core/db';
+import { refreshCluster } from '@dailytea/core/pipeline';
+import { weekStartOf, type Category } from '@dailytea/core/shared';
+import { addArticle, addCluster, addSource, resetDb } from '@dailytea/core/test';
 import { eq } from 'drizzle-orm';
 import {
   E2E_DOTS_TLDR,

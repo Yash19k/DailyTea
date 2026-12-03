@@ -1,4 +1,4 @@
-import { getEnv } from '@techpulse/core/env';
+import { getEnv } from '@dailytea/core/env';
 
 /** Server-only helpers for pages and layouts. */
 

@@ -218,7 +218,7 @@ importers:
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
-      '@techpulse/core':
+      '@dailytea/core':
         specifier: workspace:*
         version: link:../../packages/core
       class-variance-authority:
@@ -379,7 +379,7 @@ importers:
       '@aws-sdk/client-ssm':
         specifier: 3.1184.0
         version: 3.1184.0
-      '@techpulse/core':
+      '@dailytea/core':
         specifier: workspace:*
         version: link:../packages/core
       pg:
@@ -407,7 +407,7 @@ importers:
       '@aws-sdk/client-sqs':
         specifier: 3.1184.0
         version: 3.1184.0
-      '@techpulse/core':
+      '@dailytea/core':
         specifier: workspace:*
         version: link:../../packages/core
       zod:
@@ -432,7 +432,7 @@ importers:
 
   services/web:
     dependencies:
-      '@techpulse/core':
+      '@dailytea/core':
         specifier: workspace:*
         version: link:../../packages/core
     devDependencies:

@@ -1,5 +1,5 @@
-import { enforceRateLimit, recordShare } from '@techpulse/core/group';
-import { NICKNAME_MAX } from '@techpulse/core/shared';
+import { enforceRateLimit, recordShare } from '@dailytea/core/group';
+import { NICKNAME_MAX } from '@dailytea/core/shared';
 import { z } from 'zod';
 import { handle } from '@/lib/api';
 import { forStory, readJson, requester } from '@/lib/request';

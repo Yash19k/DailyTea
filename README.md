@@ -283,7 +283,7 @@ pnpm wa-bot:check               # the optional WhatsApp bot: typecheck + unit te
 
 - `test:int` and `test:e2e` wipe `TEST_DATABASE_URL` and refuse a non-local database.
 - The end-to-end tests build the app and serve it on port 3100.
-- They use your installed Google Chrome. Run with `PW_CHANNEL=` to use Playwright's own Chromium instead, after `pnpm --filter @techpulse/web exec playwright install chromium`.
+- They use your installed Google Chrome. Run with `PW_CHANNEL=` to use Playwright's own Chromium instead, after `pnpm --filter @dailytea/web exec playwright install chromium`.
 - Tests never call a real LLM; replies are scripted.
 - On a phone profile, Lighthouse scores the home page 98 for performance and 100 for accessibility.
 
