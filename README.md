@@ -51,7 +51,7 @@ Every setting is an environment variable, checked at startup by [`packages/core/
 | `LLM_MODEL_SMART`                        | summaries and the weekly quiz                                                           | `gemini-3.8-flash`                              |
 | `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL`  | the vectors that group coverage into stories (768 dimensions)                           | `auto` (the LLM provider), `gemini-embedding-2` |
 | `LLM_DAILY_CALL_CAP`                     | hard limit on LLM calls a day, on top of per-feature caps                               | 800                                             |
-| `BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD` | the Bluesky source: an app password, never the account password                         | source skipped                                  |
+| `BLUESKY_HANDLE`, `BLUESKY_APP_PASSWORD` | the Bluesky source: `name.bsky.social` and an app password (never the account one)      | source skipped                                  |
 | `SITE_URL`                               | the public URL, used in shared links and in the crawler's user agent                    | `http://localhost:3000`                         |
 | `ADMIN_TOKEN`                            | the `/admin` login (`pnpm gen:tokens --write`)                                          | admin off                                       |
 | `BOT_TOKEN`                              | the optional WhatsApp bot's key for the site's API                                      | bot API off                                     |
@@ -182,7 +182,7 @@ pnpm deploy:jobs        # bundle and deploy the jobs; the schedules start at onc
 pnpm prod status        # versions, row counts and the job runs of the last 24 hours
 ```
 
-`pnpm deploy:web` prints the site's URL. To get alarm and budget e-mails, deploy the base stack with an address: `ALERT_EMAIL=you@example.com pnpm deploy:base`. AWS then sends a confirmation link. By default no address is subscribed.
+`pnpm deploy:web` prints the site's URL. To get alarm and budget e-mails, deploy the base stack with an address: `ALERT_EMAIL=you@example.com pnpm deploy:base`. AWS then sends a confirmation link. By default no address is subscribed. Later deploys keep the address, so set it only once.
 
 **Configuration.** Production settings live in SSM Parameter Store under `/techpulse/prod/`. `pnpm aws:secrets` writes them; `deploy:base` and `deploy:web` run it too.
 

@@ -168,7 +168,7 @@ Imports: `@techpulse/core/<folder>` resolves to `<folder>/index.ts` (package.jso
 - **Anthropic /news** (scrape_list): date is `<time>Oct 26, 2026</time>` (no `datetime`) in a header _sibling_ of the item link; category links (`/news/announcements`) match the item pattern but have no heading, so they're not items.
 - **Meta AI /blog** (scrape_list): titles come from `aria-label="Read …"` or plain link text; ~10 posts server-rendered, newest often months old → `EMPTY` is normal.
 - **Google News**: article ids are opaque (no decodable URL) — items keep the Google link with `noExtract`; publisher from `<source url>` (sometimes a mobile domain such as `m.economictimes.com`: `outletDomain()` maps it). Titles end in " - Publisher", occasionally twice ("… - GSMArena.com news - GSMArena.com").
-- **Bluesky**: needs `BLUESKY_HANDLE` + `BLUESKY_APP_PASSWORD` (app password, not the account password); otherwise `SKIP`. The engagement refresh re-reads known posts with `getPosts` (25 per call).
+- **Bluesky**: needs `BLUESKY_HANDLE` + `BLUESKY_APP_PASSWORD` (app password, not the account password); otherwise `SKIP`. The app shows handles as `@name.bsky.social`, but login reads an identifier with `@` as an e-mail address (`InvalidEmail`): env.ts drops the `@`. The engagement refresh re-reads known posts with `getPosts` (25 per call).
 - **HN engagement refresh**: one Algolia call per 50 known stories, `search?tags=story,(story_1,…,story_50)`. Comments carry their story's `story_<id>` tag too, so the leading `story` tag (AND) keeps the hits to the stories themselves. Firebase `/item/<id>.json` is the fallback.
 
 ## Tuned thresholds

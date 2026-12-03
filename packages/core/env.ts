@@ -24,6 +24,9 @@ const boolish = z
 
 const thinking = z.enum(['minimal', 'low', 'medium', 'high']).optional();
 
+/** Bluesky shows handles as "@name.bsky.social"; its API wants them without the "@". */
+const bskyHandle = (s: string) => s.trim().replace(/^@/, '');
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -56,9 +59,9 @@ export const envSchema = z.object({
   LLM_DAILY_CALL_CAP: z.coerce.number().int().nonnegative().default(800),
 
   // Sources
-  BLUESKY_HANDLE: z.string().optional(),
+  BLUESKY_HANDLE: z.string().transform(bskyHandle).optional(),
   BLUESKY_APP_PASSWORD: z.string().optional(),
-  BLUESKY_WATCHLIST: csv,
+  BLUESKY_WATCHLIST: csv.transform((handles) => handles.map(bskyHandle)),
   BLUESKY_QUERIES: z
     .string()
     .default('AI,LLM,OpenAI,Anthropic,Gemini,open source model,AWS')
