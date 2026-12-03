@@ -11,7 +11,8 @@ assumptions: [PLAN.md](PLAN.md).
 - **Next.js 15.5.x** App Router (`output: 'standalone'` for Lambda), Tailwind v4 (hand-rolled components, no shadcn/ui), TanStack Query.
 - **Postgres 18 + pgvector 0.8.7** (local Docker `pgvector/pgvector:pg18` on port **5433**), **Drizzle ORM 0.45** + drizzle-kit 0.31.
 - **LLM**: `LLMProvider` interface; Gemini default (`@google/genai` 3.x), Bedrock (Converse), OpenAI. Zod 4 for every schema.
-- **AWS (ap-south-1)**: jobs on Lambda `nodejs26.x` arm64 (SAM CLI ≥1.173), EventBridge Scheduler `ScheduleV2` (Asia/Kolkata), SQS; web on Lambda + Lambda Web Adapter (layer v29) behind CloudFront; DB on RDS PostgreSQL 18.7 (pgvector 0.8.6); config in SSM `/dailytea/prod/*`.
+- **AWS (ap-south-1)**: jobs on Lambda `nodejs26.x` arm64 (SAM CLI ≥1.173), EventBridge Scheduler `ScheduleV2` (Asia/Kolkata), SQS; web on Lambda + Lambda Web Adapter (layer v29) behind its function URL (CloudFront optional); config in SSM `/dailytea/prod/*`.
+- **Production DB: Neon** free plan (Postgres 18, pgvector 0.8.7) in Singapore `aws-ap-southeast-1` (no Mumbai region), outside AWS. RDS was dropped on 2026-12-04.
 - **Tests**: Vitest 5 (unit), Playwright (e2e). **Lint**: ESLint 9 flat config + typescript-eslint + eslint-config-next 16.
 
 ## Layout
@@ -26,7 +27,7 @@ apps/web/            Next.js site + API route handlers (thin: validate → call 
 packages/core/       ALL domain logic, framework-free, consumed as TS source (no build step)
   env.ts             zod-validated env (getEnv / requireEnv); empty "KEY=" means unset
   shared/            client-safe constants/types/time/format (no Node imports!)
-  db/                schema.ts, client.ts (pg | neon; RDS TLS via rds-ca.ts), migrator.ts, migrations/
+  db/                schema.ts, client.ts (pg | neon; RDS TLS via rds-ca.ts), stale.ts (probes idle clients), migrator.ts, migrations/
   aws/               loadSsmEnv (SSM → process.env at cold start); import only where needed (not in barrels)
   sources/ pipeline/ ranking/ llm/ whatsapp/ util/   (SPEC §2 layout)
   feed/ summaries/ group/ digest/ quiz/ chat/ trends/ push/ jobs/   feature services shared by web + Lambdas
@@ -35,7 +36,7 @@ packages/core/       ALL domain logic, framework-free, consumed as TS source (no
   test/              DB test helpers (resetDb, row fixtures) for *.int.test.ts
 services/jobs/       SAM app: thin Lambda handlers (src/index.ts) + template.yaml + build.mjs (esbuild, jsdom copied)
 services/web/        packages apps/web for Lambda (build.mjs → dist/: standalone + start.mjs + run.sh) + CloudFront template
-infra/base.yaml      RDS, artifacts bucket, dailytea-alerts SNS topic, $5 budget (plain CloudFormation)
+infra/base.yaml      artifacts bucket, dailytea-alerts SNS topic, $5 budget (plain CloudFormation; the DB is Neon)
 services/wa-bot/     OPTIONAL WhatsApp bot (Baileys 7, Docker, off by default): its own npm package + lockfile,
                      outside the pnpm workspace; talks to the site only through /api/digest + /api/bot/*
 scripts/             CLI scripts (tsx); import "./_env" first
@@ -69,6 +70,7 @@ Imports: `@dailytea/core/<folder>` resolves to `<folder>/index.ts` (package.json
 | Deploy to AWS (order: base, web, jobs)  | `pnpm deploy:base` / `pnpm deploy:web` / `pnpm deploy:jobs` (local AWS CLI login)              |
 | Production config → SSM                 | `pnpm aws:secrets` (prints names only; generated tokens are kept once created)                 |
 | Run against production                  | `pnpm prod migrate` / `prod seed` / `prod job <name>` / `prod status [hours]`                  |
+| Neon compute used this month            | `pnpm neon:usage` (`NEON_API_KEY` + `NEON_PROJECT_ID` in `.env.local`)                         |
 | Job health (local DB)                   | `pnpm jobs:status [hours]` (runs, failures, last error per job)                                |
 | Tail a Lambda's logs                    | `pnpm logs:<fn>` (web, ingest-dispatch, ingest-worker, process-worker, rank, …)                |
 | WhatsApp bot (optional): install, check | `pnpm wa-bot:install` / `pnpm wa-bot:check` (npm; typecheck + unit tests, no WhatsApp)         |
@@ -103,9 +105,12 @@ Imports: `@dailytea/core/<folder>` resolves to `<folder>/index.ts` (package.json
 - **Empty env values**: `.env` lines like `KEY=` produce `''`; use `||` not `??` when reading `process.env` directly (env.ts already strips empties).
 - **Local Postgres port is 5433** (5432 is commonly taken). Postgres 18 images mount the volume at `/var/lib/postgresql`. Compose pins `container_name: dailytea-db`, so a second checkout on the same machine can't `pnpm db:up`: point its `.env.local` at another database in that container.
 - **Migrations need a direct connection** (`DATABASE_URL_UNPOOLED`); pooled PgBouncer URLs (Neon `-pooler`, Supabase 6543) break DDL sessions.
-- **AWS Free plan account**: RDS rejects backup retention > 1 day ("exceeds the maximum available to free tier customers"); a failed `CREATE` leaves the stack in `ROLLBACK_COMPLETE`, which must be deleted before deploying again. RDS (~$21/month) is paid from the plan's credits.
-- **RDS TLS**: node-postgres lets `sslmode` in the URL override the `ssl` option, so `connectionOptions()` strips it for `*.rds.amazonaws.com` and verifies against the bundled ap-south-1 roots (`db/rds-ca.ts`); never add `sslmode` to the RDS URL.
-- **RDS's public address looks like an idle Elastic IP**: `aws ec2 describe-addresses` lists it with no `InstanceId`, attached to the `RDSNetworkInterface` and marked `ServiceManaged: rds`. It is how the Lambdas reach the database, and it is the public IPv4 line of DailyTea's bill: never release it. To find a really idle address, look for Cost Explorer's `PublicIPv4:IdleAddress` usage type.
+- **AWS Free plan account**: a failed `CREATE` leaves the stack in `ROLLBACK_COMPLETE`, which must be deleted before deploying again. (RDS, dropped on 2026-12-04, cost ~$21/month from the credits and rejected backup retention > 1 day.)
+- **Neon free plan**: 100 CU-hours a month per project; the compute (fixed at 0.25 CU) suspends after 5 idle minutes (not configurable on Free) and wakes on the next query. Only running queries keep it awake: an idle open connection doesn't, `idle in transaction` does. That is why the jobs run in bursts (every 30 min 07:00–23:59 IST, every 2 h at night) instead of minutes apart: a schedule that wakes it more often can exhaust the month, after which Neon suspends the database until the 1st. Check with `pnpm neon:usage` after changing a schedule.
+- **A thawed Lambda can hold sockets Neon closed while it slept**: `db/stale.ts` wraps `pool.connect` (used by `pool.query` and transactions) and probes a client idle ≥ 60 s with `select 1`, replacing a dead one. Both pools are guarded; `stale.int.test.ts` reproduces the frozen container (paused socket + `pg_terminate_backend`). Keep it while the database can sleep.
+- **Neon URLs**: production gets `DATABASE_URL` from `PROD_DATABASE_URL` (the `-pooler` host) and `DATABASE_URL_UNPOOLED` from `PROD_DATABASE_URL_UNPOOLED` (direct host, for `pnpm prod migrate`) in `.env.local`, via `pnpm aws:secrets`. `*.neon.tech` hosts use the serverless driver (WebSocket Pool).
+- **RDS TLS** (if RDS comes back): node-postgres lets `sslmode` in the URL override the `ssl` option, so `connectionOptions()` strips it for `*.rds.amazonaws.com` and verifies against the bundled ap-south-1 roots (`db/rds-ca.ts`); never add `sslmode` to the RDS URL.
+- **An RDS public address looks like an idle Elastic IP**: `aws ec2 describe-addresses` lists it with no `InstanceId`, attached to the `RDSNetworkInterface` and marked `ServiceManaged: rds`. Never release one while its database exists. To find a really idle address, look for Cost Explorer's `PublicIPv4:IdleAddress` usage type.
 - **Function URL behind CloudFront**: never forward the viewer's `Host` (the URL answers only to its own host): use AllViewerExceptHostHeader. Lambda OAC is unusable here (POST bodies need an `x-amz-content-sha256` header browsers don't send), hence the origin secret + `middleware.ts`.
 - **Lambda Web Adapter**: `run.sh` is the handler and must have LF endings (build.mjs writes it; SAM zips it 0755 on Windows); readiness is a TCP check so a DB outage doesn't fail cold starts. Next standalone listens on `PORT=8080`, `HOSTNAME=127.0.0.1`.
 - **SAM CLI isn't on the Git Bash PATH** here: the deploy script falls back to `C:\Program Files\Amazon\AWSSAMCLI\bin\sam.cmd`.
@@ -131,7 +136,7 @@ Imports: `@dailytea/core/<folder>` resolves to `<folder>/index.ts` (package.json
 - **`tsx -e` / scratch `.ts` files outside a `"type": "module"` package run as CJS** — top-level `await` fails with a TransformError; use `.mts`.
 - **`db.execute<T>` needs `T` to be a `type` alias**: an `interface` fails the `Record<string, unknown>` constraint (TS2344).
 - **Drizzle column refs in raw subqueries**: in a single-table `db.select()`, `${table.col}` inside a `sql` subquery renders unqualified (`"id"`) and binds to the subquery's own table. Use `db.execute(sql…)` with explicit aliases for correlated subqueries.
-- **pgvector ≥ 0.8** is required: clustering runs `set local hnsw.iterative_scan = relaxed_order` so filtered HNSW queries still return k rows. RDS PostgreSQL 18.7 ships 0.8.6 (check after engine upgrades with `pnpm prod status`).
+- **pgvector ≥ 0.8** is required: clustering runs `set local hnsw.iterative_scan = relaxed_order` so filtered HNSW queries still return k rows. Neon ships 0.8.7 (check after upgrades with `pnpm prod status`).
 - **Gemini free tier, embeddings: 100 texts/min per model**, and each text in a batch counts as one request (quota id `EmbedContentRequestsPerMinutePerUserPerProjectPerModel-FreeTier`; the 429 body carries `RetryInfo.retryDelay`). `llm/client.ts` paces batches to `EMBED_TEXTS_PER_MINUTE` and waits out short retry delays; a cold ingest of ~700 articles takes ~7 min to embed.
 - **Drizzle `sql` + JS arrays**: an array interpolated into a `sql` template becomes a parameter list (`$1, $2`), not a Postgres array. Pass `JSON.stringify(arr)` and read it with `jsonb_array_elements_text(${json}::jsonb)`.
 - **`@google/genai` retries only if `retryOptions` is passed** — we don't; `llm/client.ts` owns retries, cooldowns and usage accounting.

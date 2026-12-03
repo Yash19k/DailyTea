@@ -2,7 +2,7 @@
  * `pnpm prod <command>` — runs a maintenance command against PRODUCTION, with the
  * configuration from SSM (/dailytea/prod/*) instead of .env.local:
  *
- *   pnpm prod migrate          apply database migrations to RDS
+ *   pnpm prod migrate          apply database migrations (direct URL)
  *   pnpm prod seed [--sync]    seed / sync the sources table
  *   pnpm prod job <name>       run one job (recorded in job_runs like the Lambda)
  *   pnpm prod hot [flags]      ranking report (pnpm report:hot)

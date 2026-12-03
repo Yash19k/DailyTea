@@ -34,8 +34,8 @@ Globals:
         LOG_LEVEL: info
         SSM_PREFIX: !Ref SsmPrefix
         CONFIG_VERSION: !Ref ConfigVersion
-        # Small pools: every warm container keeps its connections, and RDS t4g.micro
-        # allows ~80 in total.
+        # Small pools: every warm container keeps its connections (Neon's pooler takes
+        # them, but fewer sockets also means fewer to re-check after the DB sleeps).
         DB_POOL_MAX: '2'
         # Lambda starts Node with --no-experimental-require-module; jsdom's
         # html-encoding-sniffer require()s the ESM-only @exodus/bytes. This is the

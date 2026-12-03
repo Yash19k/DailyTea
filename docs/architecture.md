@@ -5,7 +5,8 @@ DailyTea is one Postgres database with two kinds of code around it:
 - **Scheduled jobs** fill and rank the database.
 - **The website** reads from it.
 
-Both run on AWS Lambda in `ap-south-1` and share all their logic through `packages/core`.
+Both run on AWS Lambda in `ap-south-1` and share all their logic through `packages/core`. The
+database is Neon's serverless Postgres in Singapore, which sleeps between job bursts.
 Nothing calls an LLM when someone opens a page: summaries, picks and quizzes are written by the
 jobs, or by a member's tap, and then cached.
 
@@ -30,18 +31,18 @@ flowchart LR
       ENGAGE["engagement<br/>HN / Bluesky / HF counts"]
       RANK["rank every 30 min<br/>merge · hot score · why-hot chips · breaking"]
       PICK["share-picker hourly<br/>Top 5 + summaries"]
-      DAILY["digest 08:30 · trends hourly<br/>quiz Sun 10:00 · cleanup 03:00"]
+      DAILY["digest 08:30 · trends hourly<br/>quiz Sun 10:00 · cleanup 04:10"]
       ADMINRUN["admin-run<br/>(run-now from /admin)"]
     end
 
     IQ[["SQS IngestQueue + DLQ"]]
     PQ[["SQS ProcessQueue + DLQ"]]
-    DB[("RDS PostgreSQL 18<br/>+ pgvector")]
     SSM["SSM Parameter Store<br/>/dailytea/prod/*"]
     WEB["Lambda: Next.js 15 standalone<br/>+ Lambda Web Adapter<br/>function URL · CloudFront optional"]
     OPS["CloudWatch alarms · $5 budget<br/>→ SNS dailytea-alerts"]
   end
 
+  DB[("Neon Postgres 18 + pgvector<br/>Singapore · scales to zero")]
   LLM["LLM provider<br/>Gemini (default) · Bedrock · OpenAI<br/>llm/client.ts: caps · usage · fallbacks"]
   PUSH["Web Push services"]
   USERS["Group members<br/>browser / installed PWA"]
@@ -100,6 +101,7 @@ flowchart LR
 | Job handlers, schedules, queues, alarms | `services/jobs/src/index.ts`, `services/jobs/template.yaml` | 12 Lambda functions                                  |
 | Website and JSON API                    | `apps/web` (route handlers stay thin)                       | 1 Lambda function behind a function URL / CloudFront |
 | Web packaging, CloudFront               | `services/web`                                              | SAM stack `dailytea-web`                             |
-| Database, artifacts bucket, alerts      | `infra/base.yaml`                                           | CloudFormation stack `dailytea-base`                 |
+| Artifacts bucket, alerts, budget        | `infra/base.yaml`                                           | CloudFormation stack `dailytea-base`                 |
+| Database                                | `packages/core/db` (schema, migrations)                     | Neon, free plan                                      |
 | Configuration and secrets               | `pnpm aws:secrets` → SSM `/dailytea/prod/*`                 | read once per cold start                             |
 | Optional WhatsApp bot                   | `services/wa-bot`                                           | Docker on any always-on VM                           |

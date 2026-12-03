@@ -158,24 +158,27 @@ With `SHARE_LINK_TARGET=story`, shared links point to the DailyTea story page in
 
 Production runs in `ap-south-1` (Mumbai) as three CloudFormation stacks:
 
-| Stack           | Template                                                     | What it holds                                                                                                              |
-| --------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `dailytea-base` | [`infra/base.yaml`](infra/base.yaml)                         | PostgreSQL 18 on RDS (db.t4g.micro, pgvector), the deploy-artifacts bucket, the `dailytea-alerts` topic, a $5/month budget |
-| `dailytea-web`  | [`services/web/template.yaml`](services/web/template.yaml)   | the site: Next.js on Lambda behind its function URL (CloudFront optional)                                                  |
-| `dailytea-jobs` | [`services/jobs/template.yaml`](services/jobs/template.yaml) | 12 job functions, their schedules (EventBridge Scheduler, IST), two SQS queues with dead-letter queues, 3 alarms           |
+| Stack           | Template                                                     | What it holds                                                                                                    |
+| --------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `dailytea-base` | [`infra/base.yaml`](infra/base.yaml)                         | the deploy-artifacts bucket, the `dailytea-alerts` topic, a $5/month budget                                      |
+| `dailytea-web`  | [`services/web/template.yaml`](services/web/template.yaml)   | the site: Next.js on Lambda behind its function URL (CloudFront optional)                                        |
+| `dailytea-jobs` | [`services/jobs/template.yaml`](services/jobs/template.yaml) | 12 job functions, their schedules (EventBridge Scheduler, IST), two SQS queues with dead-letter queues, 3 alarms |
+
+The database is not on AWS: it is [Neon](https://neon.tech)'s free serverless Postgres, in Singapore (`aws-ap-southeast-1`, Neon's closest region to Mumbai).
 
 You need:
 
 - an AWS account;
-- the AWS CLI v2, logged in (`aws configure` or `aws sso login`) as someone who can manage CloudFormation, IAM roles, Lambda, RDS, S3, SQS, EventBridge Scheduler, SSM, CloudWatch, SNS and Budgets;
+- a Neon project: Postgres 18, region AWS Asia Pacific (Singapore). Put its two connection strings in `.env.local`: the pooled one (host ending `-pooler…`) as `PROD_DATABASE_URL`, the direct one as `PROD_DATABASE_URL_UNPOOLED`;
+- the AWS CLI v2, logged in (`aws configure` or `aws sso login`) as someone who can manage CloudFormation, IAM roles, Lambda, S3, SQS, EventBridge Scheduler, SSM, CloudWatch, SNS and Budgets;
 - the [AWS SAM CLI](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html) ≥ 1.173;
 - your `.env.local` with at least `GEMINI_API_KEY`.
 
 Deploy from the repository root, in this order:
 
 ```bash
-pnpm deploy:base        # RDS takes 10–15 minutes; also creates the DB password and writes the config to SSM
-pnpm prod migrate       # create the tables on RDS
+pnpm deploy:base        # artifacts bucket, alerts topic, budget; also writes the config to SSM
+pnpm prod migrate       # create the tables on Neon
 pnpm prod seed          # add the sources
 pnpm deploy:web         # build the site, deploy it, store its URL as SITE_URL
 pnpm deploy:jobs        # bundle and deploy the jobs; the schedules start at once
@@ -188,7 +191,7 @@ pnpm prod status        # versions, row counts and the job runs of the last 24 h
 
 - Settings and API keys come from your `.env.local`, through an allowlist: models, thresholds, `GEMINI_API_KEY`, Bluesky.
 - `ADMIN_TOKEN`, `BOT_TOKEN` and the VAPID keys are generated once for production. Your local ones are never copied.
-- `DATABASE_URL` and `SITE_URL` come from the stacks.
+- `DATABASE_URL` and `DATABASE_URL_UNPOOLED` come from `PROD_DATABASE_URL` and `PROD_DATABASE_URL_UNPOOLED` in `.env.local`; `SITE_URL` comes from the web stack.
 
 It prints names, never values. To read one, run `aws ssm get-parameter --name /dailytea/prod/ADMIN_TOKEN --with-decryption --query Parameter.Value --output text --region ap-south-1`. In Git Bash, put `MSYS_NO_PATHCONV=1` in front, or Git Bash rewrites the name into a Windows path.
 
@@ -198,19 +201,20 @@ It prints names, never values. To read one, run `aws ssm get-parameter --name /d
 
 **CloudFront**: AWS Support must verify a new account before it can create CloudFront distributions. Until then the site is the Lambda function URL. After verification, run `ENABLE_CDN=true pnpm deploy:web` once. The choice is kept for later deploys, and SITE_URL moves to the CloudFront address.
 
-The Lambdas run outside a VPC because they need the internet (feeds, Gemini), and a NAT gateway would cost about $33/month. So the database has a public endpoint. It accepts TLS only, and its 40-character password exists only in SSM.
+**The database sleeps.** Neon suspends the compute after 5 idle minutes and wakes it on the next query, in about half a second. The free plan includes 100 compute-hours a month, so the jobs run in bursts: every 30 minutes from 07:00 to midnight IST and every 2 hours at night, with the database asleep in between. `pnpm neon:usage` shows the hours used this month (it needs `NEON_API_KEY` and `NEON_PROJECT_ID` in `.env.local`). A Lambda container frozen while the database slept may still hold closed connections; `db/stale.ts` tests a connection that has been idle for a minute before using it. Connections use TLS, and the connection strings exist only in your `.env.local` and SSM.
 
 ## Costs
 
-| Item                                                                 | Per month            |
-| -------------------------------------------------------------------- | -------------------- |
-| RDS: db.t4g.micro, 20 GB gp3 storage, a public IPv4 address (Mumbai) | about $21            |
-| CloudWatch: 14 alarm metrics, of which 10 are free                   | about $0.40          |
-| Lambda, SQS, EventBridge Scheduler, SSM, SNS, S3, CloudWatch Logs    | within the free tier |
-| Gemini                                                               | $0 on the free tier  |
+| Item                                                              | Per month            |
+| ----------------------------------------------------------------- | -------------------- |
+| Neon free plan: 0.25 CU compute, scale to zero (Singapore)        | $0                   |
+| CloudWatch: 14 alarm metrics, of which 10 are free                | about $0.40          |
+| Lambda, SQS, EventBridge Scheduler, SSM, SNS, S3, CloudWatch Logs | within the free tier |
+| Gemini                                                            | $0 on the free tier  |
 
-- On the AWS Free plan, the account's credits pay these bills. The Billing console's Credits page shows what is left. The Free plan also limits RDS backups to 1 day (`DbBackupRetentionDays` in `infra/base.yaml`); raise it after moving to the paid plan.
-- The `dailytea-monthly` budget ($5, measured after credits) alerts at 80 % of actual and 100 % of forecast spend. Once the credits run out, RDS alone is over $5: that alert is the reminder to move the database or raise the budget.
+- Nothing on AWS runs all the time, so the bill is the alarms. On the AWS Free plan the account's credits pay it; the Billing console's Credits page shows what is left.
+- Neon's free plan stops the database for the rest of the month if the compute-hours run out; it never bills. Its paid Launch plan charges by compute-hour if more is ever needed.
+- The `dailytea-monthly` budget ($5, measured after credits) alerts at 80 % of actual and 100 % of forecast spend.
 - LLM spending is capped by `LLM_DAILY_CALL_CAP` and the per-feature caps. On a paid Gemini tier, raise `EMBED_TEXTS_PER_MINUTE`.
 
 ## Operating DailyTea
