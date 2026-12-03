@@ -6,11 +6,11 @@ describe('applyParameters', () => {
     const env: NodeJS.ProcessEnv = { SITE_URL: 'https://already.example', EMPTY: '' };
     const names = applyParameters(
       [
-        { Name: '/techpulse/prod/GEMINI_API_KEY', Value: 'k' },
-        { Name: '/techpulse/prod/SITE_URL', Value: 'https://ssm.example' },
-        { Name: '/techpulse/prod/EMPTY', Value: 'filled' },
-        { Name: '/techpulse/prod/lower-case', Value: 'ignored' },
-        { Name: '/techpulse/prod/NO_VALUE' },
+        { Name: '/dailytea/prod/GEMINI_API_KEY', Value: 'k' },
+        { Name: '/dailytea/prod/SITE_URL', Value: 'https://ssm.example' },
+        { Name: '/dailytea/prod/EMPTY', Value: 'filled' },
+        { Name: '/dailytea/prod/lower-case', Value: 'ignored' },
+        { Name: '/dailytea/prod/NO_VALUE' },
       ],
       env,
     );

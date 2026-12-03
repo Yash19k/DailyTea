@@ -1,9 +1,9 @@
 # sam deploy settings for the jobs stack. `pnpm deploy:jobs` builds dist/ and adds the
-# artifacts bucket (an output of the techpulse-base stack) with --s3-bucket.
+# artifacts bucket (an output of the dailytea-base stack) with --s3-bucket.
 version = 0.1
 
 [default.global.parameters]
-stack_name = "techpulse-jobs"
+stack_name = "dailytea-jobs"
 region = "ap-south-1"
 
 [default.deploy.parameters]
@@ -11,4 +11,4 @@ s3_prefix = "jobs"
 capabilities = "CAPABILITY_IAM"
 confirm_changeset = false
 fail_on_empty_changeset = false
-tags = "project=\"techpulse\""
+tags = "project=\"dailytea\""

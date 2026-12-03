@@ -44,7 +44,7 @@ Every setting is an environment variable, checked at startup by [`packages/core/
 | Variable                                 | What it does                                                                            | Default                                         |
 | ---------------------------------------- | --------------------------------------------------------------------------------------- | ----------------------------------------------- |
 | `DATABASE_URL`                           | Postgres with pgvector                                                                  | the `pnpm db:up` database                       |
-| `TEST_DATABASE_URL`                      | the database the integration and end-to-end tests **wipe**: keep it local               | `techpulse_test` on the same server             |
+| `TEST_DATABASE_URL`                      | the database the integration and end-to-end tests **wipe**: keep it local               | `dailytea_test` on the same server              |
 | `GEMINI_API_KEY`                         | the AI features: a free key from [Google AI Studio](https://aistudio.google.com/apikey) | none: fallbacks                                 |
 | `LLM_PROVIDER`                           | `gemini`, `openai`, `bedrock` or `none`                                                 | `gemini`                                        |
 | `LLM_MODEL_FAST`                         | classification, Top 5 scoring, Ask, and the fallback for the smart model                | `gemini-3.5-flash-lite`                         |
@@ -158,11 +158,11 @@ With `SHARE_LINK_TARGET=story`, shared links point to the DailyTea story page in
 
 Production runs in `ap-south-1` (Mumbai) as three CloudFormation stacks:
 
-| Stack            | Template                                                     | What it holds                                                                                                               |
-| ---------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `techpulse-base` | [`infra/base.yaml`](infra/base.yaml)                         | PostgreSQL 18 on RDS (db.t4g.micro, pgvector), the deploy-artifacts bucket, the `techpulse-alerts` topic, a $5/month budget |
-| `techpulse-web`  | [`services/web/template.yaml`](services/web/template.yaml)   | the site: Next.js on Lambda behind its function URL (CloudFront optional)                                                   |
-| `techpulse-jobs` | [`services/jobs/template.yaml`](services/jobs/template.yaml) | 12 job functions, their schedules (EventBridge Scheduler, IST), two SQS queues with dead-letter queues, 3 alarms            |
+| Stack           | Template                                                     | What it holds                                                                                                              |
+| --------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `dailytea-base` | [`infra/base.yaml`](infra/base.yaml)                         | PostgreSQL 18 on RDS (db.t4g.micro, pgvector), the deploy-artifacts bucket, the `dailytea-alerts` topic, a $5/month budget |
+| `dailytea-web`  | [`services/web/template.yaml`](services/web/template.yaml)   | the site: Next.js on Lambda behind its function URL (CloudFront optional)                                                  |
+| `dailytea-jobs` | [`services/jobs/template.yaml`](services/jobs/template.yaml) | 12 job functions, their schedules (EventBridge Scheduler, IST), two SQS queues with dead-letter queues, 3 alarms           |
 
 You need:
 
@@ -184,13 +184,13 @@ pnpm prod status        # versions, row counts and the job runs of the last 24 h
 
 `pnpm deploy:web` prints the site's URL. To get alarm and budget e-mails, deploy the base stack with an address: `ALERT_EMAIL=you@example.com pnpm deploy:base`. AWS then sends a confirmation link. By default no address is subscribed. Later deploys keep the address, so set it only once.
 
-**Configuration.** Production settings live in SSM Parameter Store under `/techpulse/prod/`. `pnpm aws:secrets` writes them; `deploy:base` and `deploy:web` run it too.
+**Configuration.** Production settings live in SSM Parameter Store under `/dailytea/prod/`. `pnpm aws:secrets` writes them; `deploy:base` and `deploy:web` run it too.
 
 - Settings and API keys come from your `.env.local`, through an allowlist: models, thresholds, `GEMINI_API_KEY`, Bluesky.
 - `ADMIN_TOKEN`, `BOT_TOKEN` and the VAPID keys are generated once for production. Your local ones are never copied.
 - `DATABASE_URL` and `SITE_URL` come from the stacks.
 
-It prints names, never values. To read one, run `aws ssm get-parameter --name /techpulse/prod/ADMIN_TOKEN --with-decryption --query Parameter.Value --output text --region ap-south-1`. In Git Bash, put `MSYS_NO_PATHCONV=1` in front, or Git Bash rewrites the name into a Windows path.
+It prints names, never values. To read one, run `aws ssm get-parameter --name /dailytea/prod/ADMIN_TOKEN --with-decryption --query Parameter.Value --output text --region ap-south-1`. In Git Bash, put `MSYS_NO_PATHCONV=1` in front, or Git Bash rewrites the name into a Windows path.
 
 **Changing a setting**: edit `.env.local`, then run `pnpm aws:secrets`, `pnpm deploy:web` and `pnpm deploy:jobs`. The functions read SSM only when they start. Each deploy passes them a hash of the parameters' versions (`CONFIG_VERSION`), so a changed value restarts them even when the code is the same. `pnpm aws:secrets` never deletes a parameter: remove one with `aws ssm delete-parameter`.
 
@@ -210,7 +210,7 @@ The Lambdas run outside a VPC because they need the internet (feeds, Gemini), an
 | Gemini                                                               | $0 on the free tier  |
 
 - On the AWS Free plan, the account's credits pay these bills. The Billing console's Credits page shows what is left. The Free plan also limits RDS backups to 1 day (`DbBackupRetentionDays` in `infra/base.yaml`); raise it after moving to the paid plan.
-- The `techpulse-monthly` budget ($5, measured after credits) alerts at 80 % of actual and 100 % of forecast spend. Once the credits run out, RDS alone is over $5: that alert is the reminder to move the database or raise the budget.
+- The `dailytea-monthly` budget ($5, measured after credits) alerts at 80 % of actual and 100 % of forecast spend. Once the credits run out, RDS alone is over $5: that alert is the reminder to move the database or raise the budget.
 - LLM spending is capped by `LLM_DAILY_CALL_CAP` and the per-feature caps. On a paid Gemini tier, raise `EMBED_TEXTS_PER_MINUTE`.
 
 ## Operating DailyTea
@@ -220,7 +220,7 @@ The Lambdas run outside a VPC because they need the internet (feeds, Gemini), an
 - **`/admin` → Jobs**: the last 50 runs with their results, and buttons to run ingest, rebuild the Top 5 or the digest, or regenerate the quiz.
 - **`pnpm prod status 24`**: runs, failures and the last error of every job in the last 24 hours.
 - **`/api/health`**: 200 while the database answers, 503 when it doesn't.
-- **Alarms**, sent to `techpulse-alerts`:
+- **Alarms**, sent to `dailytea-alerts`:
   - a pipeline function with more than 5 errors in an hour;
   - any error in the digest, trends, quiz or admin-run functions;
   - any message in a dead-letter queue.
@@ -243,7 +243,7 @@ From then on, change its weight or turn it off in `/admin` → Sources. Prefer a
 
 ### Checking costs and quotas
 
-- **AWS**: the Billing console (Bills, Credits) and the `techpulse-monthly` budget.
+- **AWS**: the Billing console (Bills, Credits) and the `dailytea-monthly` budget.
 - **LLM**: `/admin` → LLM usage shows today's calls per feature against the caps. Every request counts, failed ones too. The daily cap is `LLM_DAILY_CALL_CAP`; the per-feature caps live in the `settings` table (`llm_caps`).
 - **Gemini**: its free-tier limits show only in the [AI Studio](https://aistudio.google.com) dashboard. Embeddings allow 100 texts a minute (`EMBED_TEXTS_PER_MINUTE`). The smart model has a small daily quota; once it is used up, summaries come from the fast model.
 

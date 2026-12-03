@@ -6,13 +6,13 @@ import { findRepoRoot } from '@dailytea/core/util';
 
 export const REGION = process.env.AWS_REGION || 'ap-south-1';
 export const STACKS = {
-  base: 'techpulse-base',
-  jobs: 'techpulse-jobs',
-  web: 'techpulse-web',
+  base: 'dailytea-base',
+  jobs: 'dailytea-jobs',
+  web: 'dailytea-web',
 } as const;
-export const SSM_PREFIX = '/techpulse/prod/';
-export const DB_PASSWORD_PARAMETER = '/techpulse/db/MASTER_PASSWORD';
-export const ORIGIN_SECRET_PARAMETER = '/techpulse/web/ORIGIN_VERIFY_SECRET';
+export const SSM_PREFIX = '/dailytea/prod/';
+export const DB_PASSWORD_PARAMETER = '/dailytea/db/MASTER_PASSWORD';
+export const ORIGIN_SECRET_PARAMETER = '/dailytea/web/ORIGIN_VERIFY_SECRET';
 export const ROOT = findRepoRoot() ?? process.cwd();
 
 /** Runs the AWS CLI and parses its JSON output. Never pass secrets as arguments. */

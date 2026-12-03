@@ -89,7 +89,7 @@ async function deployBase() {
     '--parameter-overrides',
     ...overrides,
     '--tags',
-    'project=techpulse',
+    'project=dailytea',
     '--no-fail-on-empty-changeset',
     '--region',
     REGION,

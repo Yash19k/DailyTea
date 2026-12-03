@@ -1,16 +1,16 @@
 /**
  * `pnpm aws:secrets` — writes the production configuration to SSM Parameter Store under
- * /techpulse/prod/<NAME> (SPEC §13.3), where the Lambdas and the web server read it at
+ * /dailytea/prod/<NAME> (SPEC §13.3), where the Lambdas and the web server read it at
  * startup. Prints names and what changed, never values.
  *
  * - Settings and API keys come from the root .env.local (LLM models, thresholds, Gemini key…).
  * - ADMIN_TOKEN, BOT_TOKEN and the VAPID keys are generated once for production and then
  *   kept (they are not copied from .env.local). So is the CloudFront origin secret, which
- *   lives outside /techpulse/prod/ (/techpulse/web/ORIGIN_VERIFY_SECRET): the web stack
+ *   lives outside /dailytea/prod/ (/dailytea/web/ORIGIN_VERIFY_SECRET): the web stack
  *   hands it to the function only when CloudFront is enabled.
- * - DATABASE_URL comes from the techpulse-base stack (RDS endpoint + master password),
- *   SITE_URL from the techpulse-web stack once it exists.
- * The RDS master password itself lives at /techpulse/db/MASTER_PASSWORD (created here
+ * - DATABASE_URL comes from the dailytea-base stack (RDS endpoint + master password),
+ *   SITE_URL from the dailytea-web stack once it exists.
+ * The RDS master password itself lives at /dailytea/db/MASTER_PASSWORD (created here
  * before the first `pnpm deploy:base`).
  */
 import './_env';
@@ -33,7 +33,7 @@ import {
 } from './_aws';
 
 const ssm = new SSMClient({ region: REGION });
-const TAGS = [{ Key: 'project', Value: 'techpulse' }];
+const TAGS = [{ Key: 'project', Value: 'dailytea' }];
 
 /** Plain settings copied from .env.local when set there. */
 const SETTINGS = [
@@ -137,7 +137,7 @@ async function currentValues(): Promise<Map<string, string>> {
 }
 
 /**
- * A short hash of the names and versions (never the values) of every /techpulse/prod/
+ * A short hash of the names and versions (never the values) of every /dailytea/prod/
  * parameter. The deploys hand it to the functions as CONFIG_VERSION: they read SSM only
  * when a container starts, so a changed configuration restarts them, and an unchanged one
  * leaves the stack as it is.
@@ -163,8 +163,8 @@ async function databaseUrl(): Promise<string | null> {
   );
   const password = res.Parameter?.Value;
   if (!password) return null;
-  const user = base.DbUser ?? 'techpulse';
-  const db = base.DbName ?? 'techpulse';
+  const user = base.DbUser ?? 'dailytea';
+  const db = base.DbName ?? 'dailytea';
   return `postgres://${user}:${encodeURIComponent(password)}@${base.DbEndpoint}:${base.DbPort ?? 5432}/${db}`;
 }
 

@@ -247,7 +247,7 @@ describe('job log and run-now', () => {
   });
 
   it('refuses to run in the background inside a Lambda without the function', async () => {
-    vi.stubEnv('AWS_LAMBDA_FUNCTION_NAME', 'techpulse-web');
+    vi.stubEnv('AWS_LAMBDA_FUNCTION_NAME', 'dailytea-web');
     await expect(
       triggerAdminAction('digest', { runLocal: runJobsInProcess }),
     ).rejects.toMatchObject({ status: 503 });

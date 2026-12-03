@@ -8,7 +8,7 @@ Description: >-
 Parameters:
   SsmPrefix:
     Type: String
-    Default: /techpulse/prod/
+    Default: /dailytea/prod/
   EnableCdn:
     Type: String
     Default: 'false'
@@ -19,10 +19,10 @@ Parameters:
       served from the function URL itself.
   OriginVerifyParameter:
     Type: String
-    Default: /techpulse/web/ORIGIN_VERIFY_SECRET
+    Default: /dailytea/web/ORIGIN_VERIFY_SECRET
     Description: >-
       SSM String parameter with the secret CloudFront adds to origin requests (outside
-      /techpulse/prod/, so only the CDN setup hands it to the function).
+      /dailytea/prod/, so only the CDN setup hands it to the function).
   AdapterLayerVersion:
     Type: Number
     Default: 29
@@ -41,13 +41,13 @@ Resources:
   WebLogs:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: /aws/lambda/techpulse-web
+      LogGroupName: /aws/lambda/dailytea-web
       RetentionInDays: 14
 
   WebFunction:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: techpulse-web
+      FunctionName: dailytea-web
       Description: DailyTea website (Next.js standalone behind Lambda Web Adapter)
       CodeUri: dist/
       Handler: run.sh
@@ -80,7 +80,7 @@ Resources:
           ORIGIN_VERIFY_SECRET:
             !If [UseCdn, !Sub '{{resolve:ssm:${OriginVerifyParameter}}}', !Ref AWS::NoValue]
           # /admin's run-now buttons invoke the jobs stack's function asynchronously.
-          ADMIN_RUN_FUNCTION: techpulse-admin-run
+          ADMIN_RUN_FUNCTION: dailytea-admin-run
       FunctionUrlConfig:
         AuthType: NONE
         InvokeMode: RESPONSE_STREAM
@@ -92,13 +92,13 @@ Resources:
                 - ssm:GetParameters
                 - ssm:GetParameter
               Resource:
-                - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/techpulse/prod
-                - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/techpulse/prod/*
+                - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/dailytea/prod
+                - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/dailytea/prod/*
             - Effect: Allow
               Action: lambda:InvokeFunction
-              Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:techpulse-admin-run
+              Resource: !Sub arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:dailytea-admin-run
       Tags:
-        project: techpulse
+        project: dailytea
 
   # Runs at the edge on every request: the viewer's IP (rate limits) and the public host
   # (Next.js checks Origin against it) travel to the function as headers, overwriting
@@ -107,7 +107,7 @@ Resources:
     Type: AWS::CloudFront::Function
     Condition: UseCdn
     Properties:
-      Name: techpulse-viewer-request
+      Name: dailytea-viewer-request
       AutoPublish: true
       FunctionConfig:
         Comment: Pass the viewer IP and public host to the origin
@@ -128,7 +128,7 @@ Resources:
     Condition: UseCdn
     Properties:
       CachePolicyConfig:
-        Name: techpulse-favicon
+        Name: dailytea-favicon
         Comment: /api/favicon keyed by the d query parameter
         MinTTL: 0
         DefaultTTL: 86400
@@ -197,7 +197,7 @@ Resources:
             CachePolicyId: !Ref FaviconCachePolicy
       Tags:
         - Key: project
-          Value: techpulse
+          Value: dailytea
 
 Outputs:
   SiteUrl:

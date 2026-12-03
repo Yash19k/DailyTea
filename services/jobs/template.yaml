@@ -3,12 +3,12 @@ Transform: AWS::Serverless-2016-10-31
 Description: >-
   DailyTea jobs (SPEC 13.1): ingest dispatch + queue workers, scheduled pipeline jobs,
   DLQs and alarms. Build with `pnpm --filter @dailytea/jobs build`, deploy with
-  `pnpm deploy:jobs`. Needs the techpulse-base stack (alerts topic) first.
+  `pnpm deploy:jobs`. Needs the dailytea-base stack (alerts topic) first.
 
 Parameters:
   SsmPrefix:
     Type: String
-    Default: /techpulse/prod/
+    Default: /dailytea/prod/
     Description: SSM path whose parameters become environment variables (SPEC 13.3).
   DigestSchedule:
     Type: String
@@ -44,21 +44,21 @@ Globals:
         INGEST_QUEUE_URL: !Ref IngestQueue
         PROCESS_QUEUE_URL: !Ref ProcessQueue
     Tags:
-      project: techpulse
+      project: dailytea
 
 Resources:
   # ── Queues ─────────────────────────────────────────────────────────────────
   IngestDLQ:
     Type: AWS::SQS::Queue
     Properties:
-      QueueName: techpulse-ingest-dlq
+      QueueName: dailytea-ingest-dlq
       MessageRetentionPeriod: 1209600
       SqsManagedSseEnabled: true
 
   IngestQueue:
     Type: AWS::SQS::Queue
     Properties:
-      QueueName: techpulse-ingest
+      QueueName: dailytea-ingest
       # 6 x the worker timeout (AWS guidance for Lambda consumers).
       VisibilityTimeout: 720
       MessageRetentionPeriod: 86400
@@ -70,14 +70,14 @@ Resources:
   ProcessDLQ:
     Type: AWS::SQS::Queue
     Properties:
-      QueueName: techpulse-process-dlq
+      QueueName: dailytea-process-dlq
       MessageRetentionPeriod: 1209600
       SqsManagedSseEnabled: true
 
   ProcessQueue:
     Type: AWS::SQS::Queue
     Properties:
-      QueueName: techpulse-process
+      QueueName: dailytea-process
       VisibilityTimeout: 1800
       MessageRetentionPeriod: 172800
       SqsManagedSseEnabled: true
@@ -99,76 +99,76 @@ Resources:
               - ssm:GetParameters
               - ssm:GetParameter
             Resource:
-              - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/techpulse/prod
-              - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/techpulse/prod/*
+              - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/dailytea/prod
+              - !Sub arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/dailytea/prod/*
 
   # ── Log groups (14-day retention, SPEC 12) ─────────────────────────────────
   IngestDispatchLogs:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: /aws/lambda/techpulse-ingest-dispatch
+      LogGroupName: /aws/lambda/dailytea-ingest-dispatch
       RetentionInDays: 14
   IngestWorkerLogs:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: /aws/lambda/techpulse-ingest-worker
+      LogGroupName: /aws/lambda/dailytea-ingest-worker
       RetentionInDays: 14
   ProcessWorkerLogs:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: /aws/lambda/techpulse-process-worker
+      LogGroupName: /aws/lambda/dailytea-process-worker
       RetentionInDays: 14
   ClassifyLogs:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: /aws/lambda/techpulse-classify
+      LogGroupName: /aws/lambda/dailytea-classify
       RetentionInDays: 14
   EngagementLogs:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: /aws/lambda/techpulse-engagement
+      LogGroupName: /aws/lambda/dailytea-engagement
       RetentionInDays: 14
   RankLogs:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: /aws/lambda/techpulse-rank
+      LogGroupName: /aws/lambda/dailytea-rank
       RetentionInDays: 14
   SharePickerLogs:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: /aws/lambda/techpulse-share-picker
+      LogGroupName: /aws/lambda/dailytea-share-picker
       RetentionInDays: 14
   CleanupLogs:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: /aws/lambda/techpulse-cleanup
+      LogGroupName: /aws/lambda/dailytea-cleanup
       RetentionInDays: 14
   DigestLogs:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: /aws/lambda/techpulse-digest
+      LogGroupName: /aws/lambda/dailytea-digest
       RetentionInDays: 14
   TrendsLogs:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: /aws/lambda/techpulse-trends
+      LogGroupName: /aws/lambda/dailytea-trends
       RetentionInDays: 14
   QuizLogs:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: /aws/lambda/techpulse-quiz
+      LogGroupName: /aws/lambda/dailytea-quiz
       RetentionInDays: 14
   AdminRunLogs:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: /aws/lambda/techpulse-admin-run
+      LogGroupName: /aws/lambda/dailytea-admin-run
       RetentionInDays: 14
 
   # ── Ingestion ──────────────────────────────────────────────────────────────
   IngestDispatch:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: techpulse-ingest-dispatch
+      FunctionName: dailytea-ingest-dispatch
       Description: Queue the sources that are due, and articles stuck unprocessed
       Handler: index.ingestDispatch
       MemorySize: 256
@@ -187,7 +187,7 @@ Resources:
         Daytime:
           Type: ScheduleV2
           Properties:
-            Name: techpulse-ingest-day
+            Name: dailytea-ingest-day
             Description: Every 20 minutes, 07:00-23:59 IST
             ScheduleExpression: cron(0/20 7-23 * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
@@ -197,7 +197,7 @@ Resources:
         Night:
           Type: ScheduleV2
           Properties:
-            Name: techpulse-ingest-night
+            Name: dailytea-ingest-night
             Description: Hourly, 00:00-06:59 IST (SPEC 12)
             ScheduleExpression: cron(0 0-6 * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
@@ -208,7 +208,7 @@ Resources:
   IngestWorker:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: techpulse-ingest-worker
+      FunctionName: dailytea-ingest-worker
       Description: Fetch one source, upsert articles, queue the new ones
       Handler: index.ingestWorker
       MemorySize: 512
@@ -232,7 +232,7 @@ Resources:
   ProcessWorker:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: techpulse-process-worker
+      FunctionName: dailytea-process-worker
       Description: Extract, embed and cluster new articles
       Handler: index.processWorker
       MemorySize: 1024
@@ -257,7 +257,7 @@ Resources:
   Classify:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: techpulse-classify
+      FunctionName: dailytea-classify
       Description: Batch-classify new clusters and extract entities
       Handler: index.scheduled
       Timeout: 300
@@ -274,7 +274,7 @@ Resources:
         Every20Minutes:
           Type: ScheduleV2
           Properties:
-            Name: techpulse-classify
+            Name: dailytea-classify
             ScheduleExpression: cron(10/20 * * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
             RetryPolicy:
@@ -284,7 +284,7 @@ Resources:
   Engagement:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: techpulse-engagement
+      FunctionName: dailytea-engagement
       Description: Refresh HN / Bluesky / GitHub / HF counts for clusters under 48 h old
       Handler: index.scheduled
       Timeout: 300
@@ -301,7 +301,7 @@ Resources:
         Every20Minutes:
           Type: ScheduleV2
           Properties:
-            Name: techpulse-engagement
+            Name: dailytea-engagement
             ScheduleExpression: cron(5/20 * * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
             RetryPolicy:
@@ -311,7 +311,7 @@ Resources:
   Rank:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: techpulse-rank
+      FunctionName: dailytea-rank
       Description: Merge duplicate stories, hot scores, why-hot chips, breaking alert
       Handler: index.scheduled
       MemorySize: 1024
@@ -329,7 +329,7 @@ Resources:
         Every15Minutes:
           Type: ScheduleV2
           Properties:
-            Name: techpulse-rank
+            Name: dailytea-rank
             ScheduleExpression: cron(12/15 * * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
             RetryPolicy:
@@ -339,7 +339,7 @@ Resources:
   SharePicker:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: techpulse-share-picker
+      FunctionName: dailytea-share-picker
       Description: Top 5 to share + pre-generated summaries
       Handler: index.scheduled
       Timeout: 600
@@ -356,7 +356,7 @@ Resources:
         Hourly:
           Type: ScheduleV2
           Properties:
-            Name: techpulse-share-picker
+            Name: dailytea-share-picker
             Description: Hourly, 08:15-23:15 IST (after a rank run)
             ScheduleExpression: cron(15 8-23 * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
@@ -367,7 +367,7 @@ Resources:
   Cleanup:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: techpulse-cleanup
+      FunctionName: dailytea-cleanup
       Description: Daily pruning (SPEC 12)
       Handler: index.scheduled
       MemorySize: 256
@@ -385,7 +385,7 @@ Resources:
         Daily:
           Type: ScheduleV2
           Properties:
-            Name: techpulse-cleanup
+            Name: dailytea-cleanup
             ScheduleExpression: cron(0 3 * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
             RetryPolicy:
@@ -396,7 +396,7 @@ Resources:
   Digest:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: techpulse-digest
+      FunctionName: dailytea-digest
       Description: Build today's digest (Top 5 + trending terms) and push the reminder
       Handler: index.scheduled
       MemorySize: 512
@@ -414,7 +414,7 @@ Resources:
         Daily:
           Type: ScheduleV2
           Properties:
-            Name: techpulse-digest
+            Name: dailytea-digest
             Description: DIGEST_TIME (IST)
             ScheduleExpression: !Ref DigestSchedule
             ScheduleExpressionTimezone: Asia/Kolkata
@@ -425,7 +425,7 @@ Resources:
   Trends:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: techpulse-trends
+      FunctionName: dailytea-trends
       Description: Hourly entity counts and the rising-trends snapshot
       Handler: index.scheduled
       MemorySize: 512
@@ -443,7 +443,7 @@ Resources:
         Hourly:
           Type: ScheduleV2
           Properties:
-            Name: techpulse-trends
+            Name: dailytea-trends
             Description: Hourly at :25 (after the :12 rank run's classify pass)
             ScheduleExpression: cron(25 * * * ? *)
             ScheduleExpressionTimezone: Asia/Kolkata
@@ -454,7 +454,7 @@ Resources:
   Quiz:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: techpulse-quiz
+      FunctionName: dailytea-quiz
       Description: Weekly quiz from the week's top 20 stories
       Handler: index.scheduled
       MemorySize: 512
@@ -472,7 +472,7 @@ Resources:
         Weekly:
           Type: ScheduleV2
           Properties:
-            Name: techpulse-quiz
+            Name: dailytea-quiz
             Description: Sundays 10:00 IST
             ScheduleExpression: cron(0 10 ? * SUN *)
             ScheduleExpressionTimezone: Asia/Kolkata
@@ -484,7 +484,7 @@ Resources:
   AdminRun:
     Type: AWS::Serverless::Function
     Properties:
-      FunctionName: techpulse-admin-run
+      FunctionName: dailytea-admin-run
       Description: Admin run-now (ingest dispatch, Top 5, digest, quiz, rank)
       Handler: index.adminRun
       MemorySize: 1024
@@ -502,19 +502,19 @@ Resources:
         - SQSSendMessagePolicy:
             QueueName: !GetAtt ProcessQueue.QueueName
 
-  # ── Alarms → techpulse-alerts (SNS, from the base stack) ───────────────────
+  # ── Alarms → dailytea-alerts (SNS, from the base stack) ───────────────────
   # The pipeline functions: the busiest function's error count per hour.
   FunctionErrorsAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
-      AlarmName: techpulse-jobs-errors
+      AlarmName: dailytea-jobs-errors
       AlarmDescription: A DailyTea job function failed more than 5 times in an hour.
       ComparisonOperator: GreaterThanThreshold
       Threshold: 5
       EvaluationPeriods: 1
       TreatMissingData: notBreaching
       AlarmActions:
-        - !ImportValue techpulse-AlertsTopicArn
+        - !ImportValue dailytea-AlertsTopicArn
       Metrics:
         - Id: worst
           Label: Errors in the worst function
@@ -614,14 +614,14 @@ Resources:
   FeatureErrorsAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
-      AlarmName: techpulse-feature-errors
+      AlarmName: dailytea-feature-errors
       AlarmDescription: A DailyTea digest, trends, quiz or admin-run invocation failed.
       ComparisonOperator: GreaterThanThreshold
       Threshold: 0
       EvaluationPeriods: 1
       TreatMissingData: notBreaching
       AlarmActions:
-        - !ImportValue techpulse-AlertsTopicArn
+        - !ImportValue dailytea-AlertsTopicArn
       Metrics:
         - Id: worst
           Label: Errors in the worst function
@@ -675,14 +675,14 @@ Resources:
   DeadLettersAlarm:
     Type: AWS::CloudWatch::Alarm
     Properties:
-      AlarmName: techpulse-dead-letters
+      AlarmName: dailytea-dead-letters
       AlarmDescription: Messages reached a DailyTea dead-letter queue (they failed 3 times).
       ComparisonOperator: GreaterThanThreshold
       Threshold: 0
       EvaluationPeriods: 1
       TreatMissingData: notBreaching
       AlarmActions:
-        - !ImportValue techpulse-AlertsTopicArn
+        - !ImportValue dailytea-AlertsTopicArn
       Metrics:
         - Id: dlq
           Label: Messages in the dead-letter queues

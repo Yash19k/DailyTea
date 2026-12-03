@@ -11,7 +11,7 @@ assumptions: [PLAN.md](PLAN.md).
 - **Next.js 15.5.x** App Router (`output: 'standalone'` for Lambda), Tailwind v4 (hand-rolled components, no shadcn/ui), TanStack Query.
 - **Postgres 18 + pgvector 0.8.7** (local Docker `pgvector/pgvector:pg18` on port **5433**), **Drizzle ORM 0.45** + drizzle-kit 0.31.
 - **LLM**: `LLMProvider` interface; Gemini default (`@google/genai` 3.x), Bedrock (Converse), OpenAI. Zod 4 for every schema.
-- **AWS (ap-south-1)**: jobs on Lambda `nodejs26.x` arm64 (SAM CLI ≥1.173), EventBridge Scheduler `ScheduleV2` (Asia/Kolkata), SQS; web on Lambda + Lambda Web Adapter (layer v29) behind CloudFront; DB on RDS PostgreSQL 18.7 (pgvector 0.8.6); config in SSM `/techpulse/prod/*`.
+- **AWS (ap-south-1)**: jobs on Lambda `nodejs26.x` arm64 (SAM CLI ≥1.173), EventBridge Scheduler `ScheduleV2` (Asia/Kolkata), SQS; web on Lambda + Lambda Web Adapter (layer v29) behind CloudFront; DB on RDS PostgreSQL 18.7 (pgvector 0.8.6); config in SSM `/dailytea/prod/*`.
 - **Tests**: Vitest 5 (unit), Playwright (e2e). **Lint**: ESLint 9 flat config + typescript-eslint + eslint-config-next 16.
 
 ## Layout
@@ -35,7 +35,7 @@ packages/core/       ALL domain logic, framework-free, consumed as TS source (no
   test/              DB test helpers (resetDb, row fixtures) for *.int.test.ts
 services/jobs/       SAM app: thin Lambda handlers (src/index.ts) + template.yaml + build.mjs (esbuild, jsdom copied)
 services/web/        packages apps/web for Lambda (build.mjs → dist/: standalone + start.mjs + run.sh) + CloudFront template
-infra/base.yaml      RDS, artifacts bucket, techpulse-alerts SNS topic, $5 budget (plain CloudFormation)
+infra/base.yaml      RDS, artifacts bucket, dailytea-alerts SNS topic, $5 budget (plain CloudFormation)
 services/wa-bot/     OPTIONAL WhatsApp bot (Baileys 7, Docker, off by default): its own npm package + lockfile,
                      outside the pnpm workspace; talks to the site only through /api/digest + /api/bot/*
 scripts/             CLI scripts (tsx); import "./_env" first
@@ -101,7 +101,7 @@ Imports: `@dailytea/core/<folder>` resolves to `<folder>/index.ts` (package.json
 - **pnpm 12** errors on unapproved dependency build scripts (`allowBuilds` in pnpm-workspace.yaml) and refuses packages younger than its minimum release age (it auto-adds `minimumReleaseAgeExclude` entries).
 - **Root `.env.local`**: Next only reads env files from `apps/web`, and `@next/env` caches its first load — `next.config.ts` loads the root files with `process.loadEnvFile` instead.
 - **Empty env values**: `.env` lines like `KEY=` produce `''`; use `||` not `??` when reading `process.env` directly (env.ts already strips empties).
-- **Local Postgres port is 5433** (5432 is commonly taken). Postgres 18 images mount the volume at `/var/lib/postgresql`. Compose pins `container_name: techpulse-db`, so a second checkout on the same machine can't `pnpm db:up`: point its `.env.local` at another database in that container.
+- **Local Postgres port is 5433** (5432 is commonly taken). Postgres 18 images mount the volume at `/var/lib/postgresql`. Compose pins `container_name: dailytea-db`, so a second checkout on the same machine can't `pnpm db:up`: point its `.env.local` at another database in that container.
 - **Migrations need a direct connection** (`DATABASE_URL_UNPOOLED`); pooled PgBouncer URLs (Neon `-pooler`, Supabase 6543) break DDL sessions.
 - **AWS Free plan account**: RDS rejects backup retention > 1 day ("exceeds the maximum available to free tier customers"); a failed `CREATE` leaves the stack in `ROLLBACK_COMPLETE`, which must be deleted before deploying again. RDS (~$21/month) is paid from the plan's credits.
 - **RDS TLS**: node-postgres lets `sslmode` in the URL override the `ssl` option, so `connectionOptions()` strips it for `*.rds.amazonaws.com` and verifies against the bundled ap-south-1 roots (`db/rds-ca.ts`); never add `sslmode` to the RDS URL.
@@ -123,8 +123,8 @@ Imports: `@dailytea/core/<folder>` resolves to `<folder>/index.ts` (package.json
 - **A function URL passes the client's `X-Forwarded-For` through untouched** (forgeable, verified on production): the real address is `requestContext.http.sourceIp`, which Lambda Web Adapter forwards as the JSON header `x-amzn-request-context` (it overwrites a client-sent copy). `clientIp()` reads only that in `function-url` mode.
 - **No dynamic `import()` of a core module inside `packages/core`**: with core's `"sideEffects": false`, esbuild wraps a module that is both statically and dynamically imported in a lazy `__esm` initializer that the entry never runs (`JOBS` was `undefined`, so every scheduled Lambda crashed). Pass the dependency in from the app instead (`triggerAdminAction`'s `runLocal`). `services/jobs/build.mjs` smoke-tests the bundle (imports it and runs `scheduled` with an unknown job name) and fails the build otherwise.
 - **Gemini structured output rejects nested array length limits** (400 "too many states for serving", e.g. `questions.max(12)` of `options.length(4)`): `llm/json.ts` drops `minItems`/`maxItems` from an array whose items carry their own; zod still checks every limit (`json.test.ts` covers every reply schema).
-- **Git Bash rewrites `/techpulse/...` arguments into Windows paths**: prefix AWS CLI calls that take SSM names with `MSYS_NO_PATHCONV=1`.
-- **Admin run-now on AWS** invokes `techpulse-admin-run` asynchronously (`ADMIN_RUN_FUNCTION`, set by the web template); a new admin job must be added to `ADMIN_ACTIONS` in `core/admin/jobs.ts`, which is also the function's allowlist. Background work after a response is lost in a Lambda, so `triggerAdminAction` refuses to run locally there.
+- **Git Bash rewrites `/dailytea/...` arguments into Windows paths**: prefix AWS CLI calls that take SSM names with `MSYS_NO_PATHCONV=1`.
+- **Admin run-now on AWS** invokes `dailytea-admin-run` asynchronously (`ADMIN_RUN_FUNCTION`, set by the web template); a new admin job must be added to `ADMIN_ACTIONS` in `core/admin/jobs.ts`, which is also the function's allowlist. Background work after a response is lost in a Lambda, so `triggerAdminAction` refuses to run locally there.
 - **robots.txt is checked for crawled pages only** (scrape_list, GitHub Trending, article extraction); feeds/JSON APIs are feed-reader traffic (PLAN assumption 20).
 - **cheerio `.text()` glues sibling text** ("Oct 26, 2026Anthropic…"), which breaks `\b` in regexes — use `spacedText()` from `sources/fetchers/scrape-list.ts`.
 - **Vite config files**: import with explicit extensions or not at all (`configLoader: 'native'` warns on extensionless TS imports; `allowImportingTsExtensions` is off).

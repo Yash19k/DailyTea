@@ -3,22 +3,22 @@
 services:
   db:
     image: pgvector/pgvector:pg18
-    container_name: techpulse-db
+    container_name: dailytea-db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: techpulse
-      POSTGRES_PASSWORD: techpulse
-      POSTGRES_DB: techpulse
+      POSTGRES_USER: dailytea
+      POSTGRES_PASSWORD: dailytea
+      POSTGRES_DB: dailytea
     ports:
       - '5433:5432'
     volumes:
-      - techpulse-pg:/var/lib/postgresql
+      - dailytea-pg:/var/lib/postgresql
       - ./docker/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U techpulse -d techpulse']
+      test: ['CMD-SHELL', 'pg_isready -U dailytea -d dailytea']
       interval: 5s
       timeout: 3s
       retries: 20
 
 volumes:
-  techpulse-pg:
+  dailytea-pg:

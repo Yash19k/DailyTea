@@ -5,10 +5,10 @@ import { RDS_CA_BUNDLE } from './rds-ca';
 describe('connectionOptions', () => {
   it('verifies RDS hosts against the bundled AWS roots and drops sslmode from the URL', () => {
     const opts = connectionOptions(
-      'postgres://u:p@techpulse-db.abc123.ap-south-1.rds.amazonaws.com:5432/techpulse?sslmode=require',
+      'postgres://u:p@dailytea-db.abc123.ap-south-1.rds.amazonaws.com:5432/dailytea?sslmode=require',
     );
     expect(opts.connectionString).toBe(
-      'postgres://u:p@techpulse-db.abc123.ap-south-1.rds.amazonaws.com:5432/techpulse',
+      'postgres://u:p@dailytea-db.abc123.ap-south-1.rds.amazonaws.com:5432/dailytea',
     );
     expect(opts.ssl).toEqual({ ca: RDS_CA_BUNDLE, rejectUnauthorized: true });
   });
@@ -16,7 +16,7 @@ describe('connectionOptions', () => {
   it('leaves other URLs alone', () => {
     const neon = 'postgres://u:p@ep-x-pooler.ap-southeast-1.aws.neon.tech/db?sslmode=require';
     expect(connectionOptions(neon)).toEqual({ connectionString: neon });
-    const local = 'postgres://techpulse:techpulse@localhost:5433/techpulse';
+    const local = 'postgres://dailytea:dailytea@localhost:5433/dailytea';
     expect(connectionOptions(local)).toEqual({ connectionString: local });
     expect(connectionOptions('not a url')).toEqual({ connectionString: 'not a url' });
   });

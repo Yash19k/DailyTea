@@ -27,7 +27,7 @@ const STALE_ARTICLE_MINUTES = 120;
 
 let ready: Promise<unknown> | undefined;
 
-/** Loads /techpulse/prod/* into process.env once per container. */
+/** Loads /dailytea/prod/* into process.env once per container. */
 export function bootstrap(): Promise<unknown> {
   ready ??= loadSsmEnv().catch((err: unknown) => {
     ready = undefined;

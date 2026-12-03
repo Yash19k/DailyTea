@@ -36,7 +36,7 @@ Parameters:
       available to free tier customers"); raise it after upgrading to the paid plan.
   DbMasterPasswordParameter:
     Type: String
-    Default: /techpulse/db/MASTER_PASSWORD
+    Default: /dailytea/db/MASTER_PASSWORD
     Description: SSM SecureString holding the master password (pnpm aws:secrets creates it).
 
 Conditions:
@@ -46,7 +46,7 @@ Resources:
   ArtifactsBucket:
     Type: AWS::S3::Bucket
     Properties:
-      BucketName: !Sub techpulse-artifacts-${AWS::AccountId}-${AWS::Region}
+      BucketName: !Sub dailytea-artifacts-${AWS::AccountId}-${AWS::Region}
       OwnershipControls:
         Rules:
           - ObjectOwnership: BucketOwnerEnforced
@@ -88,7 +88,7 @@ Resources:
   AlertsTopic:
     Type: AWS::SNS::Topic
     Properties:
-      TopicName: techpulse-alerts
+      TopicName: dailytea-alerts
       DisplayName: DailyTea alerts
 
   AlertsTopicPolicy:
@@ -130,7 +130,7 @@ Resources:
     Type: AWS::Budgets::Budget
     Properties:
       Budget:
-        BudgetName: techpulse-monthly
+        BudgetName: dailytea-monthly
         BudgetType: COST
         TimeUnit: MONTHLY
         BudgetLimit:
@@ -160,7 +160,7 @@ Resources:
   DbSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupName: techpulse-db
+      GroupName: dailytea-db
       GroupDescription: DailyTea Postgres (public endpoint, TLS only)
       VpcId: !Ref VpcId
       SecurityGroupIngress:
@@ -175,15 +175,15 @@ Resources:
     DeletionPolicy: Snapshot
     UpdateReplacePolicy: Snapshot
     Properties:
-      DBInstanceIdentifier: techpulse-db
+      DBInstanceIdentifier: dailytea-db
       DBInstanceClass: !Ref DbInstanceClass
       Engine: postgres
       EngineVersion: !Ref DbEngineVersion
       AllowMajorVersionUpgrade: false
       AutoMinorVersionUpgrade: true
-      DBName: techpulse
+      DBName: dailytea
       Port: '5432'
-      MasterUsername: techpulse
+      MasterUsername: dailytea
       MasterUserPassword: !Sub '{{resolve:ssm-secure:${DbMasterPasswordParameter}}}'
       AllocatedStorage: !Ref DbAllocatedStorage
       StorageType: gp3
@@ -206,16 +206,16 @@ Outputs:
   ArtifactsBucketName:
     Value: !Ref ArtifactsBucket
     Export:
-      Name: techpulse-ArtifactsBucket
+      Name: dailytea-ArtifactsBucket
   AlertsTopicArn:
     Value: !Ref AlertsTopic
     Export:
-      Name: techpulse-AlertsTopicArn
+      Name: dailytea-AlertsTopicArn
   DbEndpoint:
     Value: !GetAtt Database.Endpoint.Address
   DbPort:
     Value: !GetAtt Database.Endpoint.Port
   DbName:
-    Value: techpulse
+    Value: dailytea
   DbUser:
-    Value: techpulse
+    Value: dailytea

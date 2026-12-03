@@ -37,7 +37,7 @@ What it does:
 - The site's URL and its `BOT_TOKEN`. In production it's in SSM:
 
   ```sh
-  aws ssm get-parameter --name /techpulse/prod/BOT_TOKEN --with-decryption \
+  aws ssm get-parameter --name /dailytea/prod/BOT_TOKEN --with-decryption \
     --query Parameter.Value --output text --region ap-south-1
   ```
 

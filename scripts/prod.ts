@@ -1,6 +1,6 @@
 /**
  * `pnpm prod <command>` — runs a maintenance command against PRODUCTION, with the
- * configuration from SSM (/techpulse/prod/*) instead of .env.local:
+ * configuration from SSM (/dailytea/prod/*) instead of .env.local:
  *
  *   pnpm prod migrate          apply database migrations to RDS
  *   pnpm prod seed [--sync]    seed / sync the sources table

@@ -37,9 +37,9 @@ flowchart LR
     IQ[["SQS IngestQueue + DLQ"]]
     PQ[["SQS ProcessQueue + DLQ"]]
     DB[("RDS PostgreSQL 18<br/>+ pgvector")]
-    SSM["SSM Parameter Store<br/>/techpulse/prod/*"]
+    SSM["SSM Parameter Store<br/>/dailytea/prod/*"]
     WEB["Lambda: Next.js 15 standalone<br/>+ Lambda Web Adapter<br/>function URL · CloudFront optional"]
-    OPS["CloudWatch alarms · $5 budget<br/>→ SNS techpulse-alerts"]
+    OPS["CloudWatch alarms · $5 budget<br/>→ SNS dailytea-alerts"]
   end
 
   LLM["LLM provider<br/>Gemini (default) · Bedrock · OpenAI<br/>llm/client.ts: caps · usage · fallbacks"]
@@ -99,7 +99,7 @@ flowchart LR
 | Domain logic (all of it)                | `packages/core/*`                                           | imported by the jobs and the site                    |
 | Job handlers, schedules, queues, alarms | `services/jobs/src/index.ts`, `services/jobs/template.yaml` | 12 Lambda functions                                  |
 | Website and JSON API                    | `apps/web` (route handlers stay thin)                       | 1 Lambda function behind a function URL / CloudFront |
-| Web packaging, CloudFront               | `services/web`                                              | SAM stack `techpulse-web`                            |
-| Database, artifacts bucket, alerts      | `infra/base.yaml`                                           | CloudFormation stack `techpulse-base`                |
-| Configuration and secrets               | `pnpm aws:secrets` → SSM `/techpulse/prod/*`                | read once per cold start                             |
+| Web packaging, CloudFront               | `services/web`                                              | SAM stack `dailytea-web`                             |
+| Database, artifacts bucket, alerts      | `infra/base.yaml`                                           | CloudFormation stack `dailytea-base`                 |
+| Configuration and secrets               | `pnpm aws:secrets` → SSM `/dailytea/prod/*`                 | read once per cold start                             |
 | Optional WhatsApp bot                   | `services/wa-bot`                                           | Docker on any always-on VM                           |

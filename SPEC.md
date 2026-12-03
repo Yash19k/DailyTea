@@ -56,7 +56,7 @@ A mobile-first website that collects the latest AI and tech news from many sourc
 | Database | PostgreSQL 16+ with **pgvector**, on a free serverless Postgres (Neon by default; Supabase also works). Use **Drizzle ORM** and drizzle-kit migrations. Locally, the Docker image `pgvector/pgvector`. |
 | LLM | A provider-neutral `LLMProvider` interface. **Default: Google Gemini API (free tier)** via the official `@google/genai` SDK. Also add adapters for **Amazon Bedrock** (Converse API) and **OpenAI**, chosen with the `LLM_PROVIDER` env var. |
 | Embeddings | A Gemini embedding model (768 dimensions) behind the same interface. Fall back to lexical clustering if it's unavailable. |
-| Secrets | SSM Parameter Store (SecureString) under `/techpulse/prod/*` |
+| Secrets | SSM Parameter Store (SecureString) under `/dailytea/prod/*` |
 | Push | Web Push (VAPID) with the `web-push` package |
 | Tests | Vitest (unit and integration), Playwright (e2e smoke) |
 | Logging | pino, JSON logs |
@@ -482,7 +482,7 @@ Add DLQs for both queues, and a CloudWatch alarm (→ SNS email to me) when any 
 - Document how to add a custom domain (optional).
 
 ### 13.3 Secrets
-Store them in SSM Parameter Store under `/techpulse/prod/<NAME>`. Lambdas read them once per cold start and cache them in memory. Amplify gets them as environment variables (see the gotcha above).
+Store them in SSM Parameter Store under `/dailytea/prod/<NAME>`. Lambdas read them once per cold start and cache them in memory. Amplify gets them as environment variables (see the gotcha above).
 
 ### 13.4 Commands
 `pnpm deploy:jobs` (sam build + deploy with a samconfig.toml), `pnpm deploy:web` (push to the Amplify-connected branch), `pnpm logs:<fn>`.

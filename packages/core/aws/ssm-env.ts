@@ -7,7 +7,7 @@ const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
 let loading: Promise<string[]> | undefined;
 
 /**
- * Loads every parameter under `prefix` (SPEC §13.3: `/techpulse/prod/<NAME>`) into
+ * Loads every parameter under `prefix` (SPEC §13.3: `/dailytea/prod/<NAME>`) into
  * process.env, once per process: Lambdas call it at cold start, the web server before
  * Next.js starts. SecureStrings are decrypted. Variables that are already set win, as
  * with process.loadEnvFile. Resolves to the names it found (never the values).
