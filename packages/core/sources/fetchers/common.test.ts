@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  aggregatorExcerpt,
+  aggregatorTitle,
   cleanTitle,
   firstImageInHtml,
   isWithinAge,
@@ -66,5 +68,39 @@ describe('cleanTitle / makeExcerpt / firstImageInHtml', () => {
       'https://cdn.example.com/a.jpg',
     );
     expect(firstImageInHtml('<img src="/relative.png">')).toBeNull();
+  });
+});
+
+describe('aggregator headlines (Techmeme)', () => {
+  it('keeps the first clause and drops the trailing credit', () => {
+    expect(
+      aggregatorTitle(
+        'F5 plans to acquire AI security startup Zenity for $750M; PitchBook: Zenity was valued at $300M (Assaf Gilead/Globes)',
+      ),
+    ).toBe('F5 plans to acquire AI security startup Zenity for $750M');
+    expect(aggregatorTitle('OpenAI launches GPT-6 for all ChatGPT users (The Verge)')).toBe(
+      'OpenAI launches GPT-6 for all ChatGPT users',
+    );
+  });
+
+  it('keeps a short first clause together with the rest', () => {
+    expect(
+      aggregatorTitle('Sources: Apple plans foldable iPhone launch (Mark Gurman/Bloomberg)'),
+    ).toBe('Sources: Apple plans foldable iPhone launch');
+    expect(aggregatorTitle('Big news; Nvidia beats estimates again this quarter (Reuters)')).toBe(
+      'Big news; Nvidia beats estimates again this quarter',
+    );
+  });
+
+  it('leaves ordinary headlines alone', () => {
+    expect(aggregatorTitle('Rust 2.0 is out')).toBe('Rust 2.0 is out');
+  });
+
+  it('drops the "Author / Publication:" opening of the excerpt', () => {
+    expect(
+      aggregatorExcerpt('Assaf Gilead / Globes : F5 is in advanced talks to buy Zenity.'),
+    ).toBe('F5 is in advanced talks to buy Zenity.');
+    expect(aggregatorExcerpt('No credit here: just text')).toBe('No credit here: just text');
+    expect(aggregatorExcerpt(null)).toBeNull();
   });
 });

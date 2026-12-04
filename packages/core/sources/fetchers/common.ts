@@ -10,6 +10,25 @@ export function cleanTitle(raw: string | null | undefined): string {
   return truncateChars(plainText(raw), TITLE_MAX_CHARS);
 }
 
+/**
+ * Aggregator items (Techmeme) read "F5 plans to acquire Zenity for $750M; PitchBook: it was
+ * valued at … (Assaf Gilead/Globes)": the headline is the first clause, without the trailing
+ * "(Author/Publication)" credit. Text without that shape is returned unchanged.
+ */
+export function aggregatorTitle(title: string): string {
+  const noCredit = title.replace(/\s*\([^()]{2,80}\)\s*$/, '').trim();
+  const first = noCredit.split(/;\s+/)[0]?.trim() ?? noCredit;
+  // Keep the whole line when the first clause is too short to stand alone.
+  return first.split(/\s+/).length >= 4 ? first : noCredit || title;
+}
+
+/** Aggregator excerpts open with "Author / Publication:" — drop that credit. */
+export function aggregatorExcerpt(excerpt: string | null): string | null {
+  if (!excerpt) return excerpt;
+  const rest = excerpt.replace(/^[^:]{2,80}?\/[^:]{2,80}?\s*:\s*/, '');
+  return rest || excerpt;
+}
+
 export function makeExcerpt(raw: string | null | undefined): string | null {
   const text = plainText(raw);
   return text ? truncateChars(text, EXCERPT_MAX_CHARS) : null;

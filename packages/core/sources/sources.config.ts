@@ -104,6 +104,48 @@ export const SOURCES: SourceDefinition[] = [
       maxItemsPerRun: 15,
     },
   ),
+  // Editor-curated front page of the day's most important tech stories.
+  // Editors' pick of the day's most important tech stories: a story it carries gains a
+  // high-authority outlet. Headlines are cleaned and pages never fetched (config.aggregator).
+  rss('techmeme', 'Techmeme', 'https://www.techmeme.com/feed.xml', 'Big Tech', 1.4, {
+    config: { aggregator: true },
+  }),
+  rss(
+    'bbc-tech',
+    'BBC Technology',
+    'https://feeds.bbci.co.uk/news/technology/rss.xml',
+    'Big Tech',
+    1.2,
+  ),
+  rss(
+    'guardian-tech',
+    'The Guardian – Technology',
+    'https://www.theguardian.com/technology/rss',
+    'Big Tech',
+    1.1,
+  ),
+  rss(
+    'cnbc-tech',
+    'CNBC Technology',
+    'https://www.cnbc.com/id/19854910/device/rss/rss.html',
+    'Big Tech',
+    1.1,
+  ),
+  rss(
+    'bloomberg-tech',
+    'Bloomberg Technology',
+    'https://feeds.bloomberg.com/technology/news.rss',
+    'Big Tech',
+    1.3,
+  ),
+  rss(
+    'ieee-spectrum',
+    'IEEE Spectrum',
+    'https://spectrum.ieee.org/feeds/feed.rss',
+    'Gadgets & Hardware',
+    1.1,
+  ),
+  rss('the-decoder', 'The Decoder', 'https://the-decoder.com/feed/', 'AI & LLMs', 1.0),
 
   // ── AI labs & company blogs (official) ──────────────────────────────────────
   rss('openai-news', 'OpenAI News', 'https://openai.com/news/rss.xml', 'AI & LLMs', 1.5, {
@@ -213,6 +255,57 @@ export const SOURCES: SourceDefinition[] = [
     1.0,
   ),
   rss('medianama', 'MediaNama', 'https://www.medianama.com/feed/', 'Policy & Regulation', 1.0),
+  // 403 to our honest UA (2026-12-04): kept off, like VentureBeat.
+  rss(
+    'moneycontrol-tech',
+    'Moneycontrol – Technology',
+    'https://www.moneycontrol.com/rss/technology.xml',
+    'India Tech',
+    1.0,
+    { enabled: false },
+  ),
+  // 403 to our honest UA (2026-12-04).
+  rss(
+    'business-standard-tech',
+    'Business Standard – Technology',
+    'https://www.business-standard.com/rss/technology-108.rss',
+    'India Tech',
+    1.0,
+    { enabled: false },
+  ),
+  rss('entrackr', 'Entrackr', 'https://entrackr.com/rss', 'Startups & Funding', 1.0),
+  rss(
+    'the-hindu-tech',
+    'The Hindu – Technology',
+    'https://www.thehindu.com/sci-tech/technology/feeder/default.rss',
+    'India Tech',
+    1.0,
+  ),
+  rss(
+    'apple-newsroom',
+    'Apple Newsroom',
+    'https://www.apple.com/newsroom/rss-feed.rss',
+    'Big Tech',
+    1.3,
+    {
+      fetchEveryMinutes: 60,
+      maxItemsPerRun: 20,
+      config: { official: true, org: 'Apple', maxAgeHours: 7 * 24 },
+    },
+  ),
+  // The old /ai/feed/ answers 410; the official blog's main feed covers AI too.
+  rss(
+    'microsoft-blog',
+    'Official Microsoft Blog',
+    'https://blogs.microsoft.com/feed/',
+    'Big Tech',
+    1.2,
+    {
+      fetchEveryMinutes: 60,
+      maxItemsPerRun: 20,
+      config: { official: true, org: 'Microsoft', maxAgeHours: 7 * 24 },
+    },
+  ),
 
   // ── Official AI-lab pages without RSS (brittle scrapes) ──────────────────────
   {
@@ -351,6 +444,13 @@ export const SOURCES: SourceDefinition[] = [
   googleNews('gnews-india-funding', 'AI startup funding India', 'India Tech'),
   googleNews('gnews-nvidia', 'Nvidia', 'Gadgets & Hardware'),
   googleNews('gnews-security', 'cybersecurity breach', 'Security'),
+  {
+    // Google News' own Technology front page for India: what its editors and ranking put on top.
+    ...googleNews('gnews-tech-top', 'technology', 'Big Tech'),
+    name: 'Google News: Technology (India top stories)',
+    url: 'https://news.google.com/rss/topics/CAAqKggKIiRDQkFTRlFvSUwyMHZNRGRqTVhZU0JXVnVMVWxPR2dKSlRpZ0FQAQ?hl=en-IN&gl=IN&ceid=IN:en',
+    weight: 0.8,
+  },
 ];
 
 /**
@@ -373,6 +473,15 @@ export const OUTLET_NAMES: Record<string, string> = {
   'mint-tech': 'Mint',
   'anthropic-news': 'Anthropic',
   'meta-ai-blog': 'Meta AI',
+  'bbc-tech': 'BBC',
+  'guardian-tech': 'The Guardian',
+  'cnbc-tech': 'CNBC',
+  'bloomberg-tech': 'Bloomberg',
+  'moneycontrol-tech': 'Moneycontrol',
+  'business-standard-tech': 'Business Standard',
+  'the-hindu-tech': 'The Hindu',
+  'apple-newsroom': 'Apple',
+  'microsoft-blog': 'Microsoft',
 };
 
 export function getSourceDefinition(slug: string): SourceDefinition | undefined {
