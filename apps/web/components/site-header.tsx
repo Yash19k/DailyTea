@@ -17,7 +17,7 @@ export function SiteHeader({ updatedAt }: { updatedAt: string | null }) {
           href="/"
           className="flex min-h-9 items-center gap-2 text-[17px] font-semibold tracking-tight"
         >
-          <BrandMark className="size-5 text-accent-text" />
+          <BrandMark className="size-7 shrink-0" />
           DailyTea
         </Link>
         {updatedAt && (

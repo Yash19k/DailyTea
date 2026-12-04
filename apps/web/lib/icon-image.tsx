@@ -1,26 +1,31 @@
 import { ImageResponse } from 'next/og';
-import { BrandMark } from './brand';
+import { BRAND_INK, BRAND_ORANGE, BrandMark } from './brand';
 
 /**
- * The cup mark of app/icon.svg as a PNG of any size (app icons, push notifications,
- * Apple touch icon). Maskable icons keep the mark inside the 80 % safe zone.
+ * The mark of app/icon.svg as a PNG of any size (app icons, push notifications, Apple
+ * touch icon). Maskable icons fill the square with orange and keep the cup inside the
+ * 80 % safe zone; the OS crops them to its own shape.
  */
 export function iconImage(size: number, maskable: boolean): ImageResponse {
-  const mark = Math.round(size * (maskable ? 0.6 : 0.8));
   return new ImageResponse(
-    <div
-      style={{
-        display: 'flex',
-        width: '100%',
-        height: '100%',
-        alignItems: 'center',
-        justifyContent: 'center',
-        background: '#0a0a0b',
-        borderRadius: maskable ? 0 : Math.round(size * 0.22),
-      }}
-    >
-      <BrandMark size={mark} stroke="#ff7a1a" />
-    </div>,
+    maskable ? (
+      <div
+        style={{
+          display: 'flex',
+          width: '100%',
+          height: '100%',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: BRAND_ORANGE,
+        }}
+      >
+        <BrandMark size={Math.round(size * 0.72)} tile={null} ink={BRAND_INK} />
+      </div>
+    ) : (
+      <div style={{ display: 'flex', width: '100%', height: '100%' }}>
+        <BrandMark size={size} />
+      </div>
+    ),
     {
       width: size,
       height: size,

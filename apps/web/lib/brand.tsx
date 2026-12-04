@@ -1,36 +1,36 @@
-/**
- * The DailyTea mark: a steaming cup on a saucer, drawn with strokes in a 32 × 32 box.
- * app/icon.svg repeats these paths (a static file can't import them).
- */
-export const MARK_PATHS = [
-  'M12.5 4.5c-1.3 1.3 1.3 2.5 0 3.8',
-  'M17.5 4.5c-1.3 1.3 1.3 2.5 0 3.8',
-  'M7 12.5h15v4.5a7.5 7.5 0 0 1-15 0z',
-  'M22 14h1.5a3 3 0 0 1 0 6H21.5',
-  'M5 27.5h19',
-];
+import { BRAND_INK, BRAND_ORANGE, MARK_CUP, MARK_STROKES, TILE_RADIUS } from './brand-mark';
 
+export { BRAND_INK, BRAND_ORANGE } from './brand-mark';
+
+/** The DailyTea mark as an inline SVG (drawing in brand-mark.ts). */
 export function BrandMark({
   className,
   size,
-  stroke = 'currentColor',
+  tile = BRAND_ORANGE,
+  ink = BRAND_INK,
+  rounded = true,
 }: {
   className?: string;
   /** Pixel size, for next/og (Satori needs it); in the page CSS sizes it. */
   size?: number;
-  stroke?: string;
+  /** Tile colour; `null` draws the glyph alone. */
+  tile?: string | null;
+  ink?: string;
+  /** Rounded tile corners (maskable icons are cropped by the OS, so they use a square). */
+  rounded?: boolean;
 }) {
   return (
     <svg aria-hidden viewBox="0 0 32 32" width={size} height={size} className={className}>
-      {MARK_PATHS.map((d) => (
+      {tile && <rect width="32" height="32" rx={rounded ? TILE_RADIUS : 0} fill={tile} />}
+      <path d={MARK_CUP} fill={ink} />
+      {MARK_STROKES.map((s) => (
         <path
-          key={d}
-          d={d}
+          key={s.d}
+          d={s.d}
           fill="none"
-          stroke={stroke}
-          strokeWidth={2.6}
+          stroke={ink}
+          strokeWidth={s.width}
           strokeLinecap="round"
-          strokeLinejoin="round"
         />
       ))}
     </svg>
