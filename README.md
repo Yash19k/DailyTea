@@ -1,6 +1,6 @@
 # DailyTea
 
-An AI & tech news radar for a WhatsApp group of CS students. Every 30 minutes it pulls the latest AI and tech news from 38 sources and merges duplicate coverage into one story. It ranks stories by how hot they are (and says why) and summarizes any story on demand. Each day it picks the 5 best stories to share, and posting one to the group takes one tap.
+An AI & tech news radar for a WhatsApp group of CS students. Every 30 minutes it pulls the latest AI and tech news from 49 sources and merges duplicate coverage into one story. It ranks stories by how hot they are (and says why) and summarizes any story on demand. Each day it picks the 5 best stories to share, and posting one to the group takes one tap.
 
 <p>
   <img src="docs/screenshots/home.png" alt="Home page: the Top 5 to share today, then the ranked feed" width="70%">
@@ -82,7 +82,7 @@ The diagram in [docs/architecture.md](docs/architecture.md) shows which AWS piec
 
 ### Sources
 
-All sources live in [`packages/core/sources/sources.config.ts`](packages/core/sources/sources.config.ts) as data. `pnpm seed` inserts new ones. After that the database (and `/admin`) owns weights, cadence and on/off. DailyTea identifies itself as `DailyTeaBot/1.0 (+SITE_URL/about)` and sends conditional requests. It honours robots.txt for crawled pages, and it switches off sources that keep failing rather than working around blocks. Bluesky needs `BLUESKY_HANDLE` and `BLUESKY_APP_PASSWORD`; without them, that source is skipped.
+All sources live in [`packages/core/sources/sources.config.ts`](packages/core/sources/sources.config.ts) as data. `pnpm seed` inserts new ones. After that the database (and `/admin`) owns weights, cadence and on/off. DailyTea identifies itself as `DailyTeaBot/1.0 (+SITE_URL/about)` and sends conditional requests. It honours robots.txt for crawled pages, and it switches off sources that keep failing rather than working around blocks. Bluesky needs `BLUESKY_HANDLE` and `BLUESKY_APP_PASSWORD`; without them, that source is skipped. Techmeme is read as an editors' pick: a story it carries gains a high-authority outlet, and its headlines are cleaned of the "(Author/Publication)" credit.
 
 ### Pipeline and AI
 
@@ -103,9 +103,10 @@ Before scoring, the rank job merges stories that ended up split in two. A story 
 - it has engagement on Hacker News, Bluesky, GitHub Trending, Hugging Face Papers or Lobsters;
 - its outlets are trusted (each source has a weight);
 - outlets keep joining it in the last 2 hours;
+- the AI rates the event itself as important (1–5, given when it sorts the story: a frontier model launch or a $1B deal scores high, a minor tip low);
 - people in the group react to it.
 
-The score decays with age. A single article with no engagement scores 0, so the top of the feed is always corroborated or discussed. Readers see the score as a 0–100 hot meter: the story's percentile among the last 48 hours' stories. Next to it, up to three chips say why the story is hot ("Covered by 6 sources", "🔥 340 pts · 120 comments on HN", "Rising fast · +3 sources in 2h").
+The score decays with age. A single article with no engagement scores 0, so the top of the feed is always corroborated or discussed. Readers see the score as a 0–100 hot meter: the story's percentile among the last 48 hours' stories. Next to it, up to three chips say why the story is hot ("Covered by 6 sources", "🔥 340 pts · 120 comments on HN", "Rising fast · +3 sources in 2h", "Major story").
 
 ```bash
 pnpm job engagement             # refresh HN / Bluesky / HF Papers counts for stories < 48 h old
@@ -132,7 +133,7 @@ The weights were tuned on live data (PLAN.md assumption 37). They are stored in 
 
 There are no accounts. The site asks once for a nickname, which is kept on the device, when someone shares or plays the quiz. DailyTea installs as an app (Add to Home Screen), and the last loaded feed stays readable offline. The bell turns on push notifications for the daily digest and for breaking news, optionally only in chosen categories. On an iPhone, push works only after Add to Home Screen.
 
-The site shows headlines, outlets, short feed excerpts (≤ 30 words), AI summaries and outlet favicons, and always links to the original article. It never shows article text or publisher images. The JSON API behind it starts at `GET /api/feed`, `/api/story/<id>` and `/api/top5`. Errors look like `{ "error": { "code": "…", "message": "…" } }`.
+The site shows headlines, outlets, short feed excerpts (≤ 30 words), the outlet's own thumbnail (SPEC §8.3: the picture the feed or page offers, credited to its outlet), AI summaries and outlet favicons, and always links to the original article. It never shows article text. Thumbnails load straight from the outlet without a referrer; a story without one gets a tile in its category's colour. The JSON API behind it starts at `GET /api/feed`, `/api/story/<id>` and `/api/top5`. Errors look like `{ "error": { "code": "…", "message": "…" } }`.
 
 ### Summaries and sharing
 

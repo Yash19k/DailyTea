@@ -12,10 +12,10 @@ jobs, or by a member's tap, and then cached.
 
 ```mermaid
 flowchart LR
-  subgraph SRC["News sources (38, as data in sources.config.ts)"]
+  subgraph SRC["News sources (49, as data in sources.config.ts)"]
     direction TB
     FEEDS["RSS / Atom feeds<br/>labs, Indian tech, research"]
-    SOCIAL["HN · Lobsters · DEV · Bluesky<br/>HF Papers · Google News"]
+    SOCIAL["HN · Lobsters · DEV · Bluesky<br/>HF Papers · Google News · Techmeme"]
     CRAWL["GitHub Trending · lab news pages<br/>(robots.txt honoured)"]
   end
 
