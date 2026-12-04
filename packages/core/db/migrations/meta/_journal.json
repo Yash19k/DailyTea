@@ -29,6 +29,13 @@
       "when": 1796249596712,
       "tag": "0003_cluster_merges",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796407640429,
+      "tag": "0004_cluster_importance",
+      "breakpoints": true
     }
   ]
 }

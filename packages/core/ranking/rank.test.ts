@@ -10,6 +10,7 @@ const row = (id: string, o: Partial<RankClusterRow> = {}): RankClusterRow => ({
   category: 'Big Tech',
   isPromotional: false,
   lowSignal: false,
+  importance: null,
   isTechRelevant: true,
   firstSeenAt: hoursAgo(3),
   earliestPublishedAt: hoursAgo(3),
@@ -33,6 +34,37 @@ const member = (
 });
 
 describe('scoreClusters', () => {
+  it('ranks a story the AI rated important above an otherwise equal minor one', () => {
+    const scored = scoreClusters(
+      [
+        row('minor', { sourceCount: 2, importance: 1 }),
+        row('major', { sourceCount: 2, importance: 5 }),
+        row('unrated', { sourceCount: 2 }),
+      ],
+      ['minor', 'major', 'unrated'].flatMap((id) => [
+        member(id, 'techcrunch.com'),
+        member(id, 'theverge.com'),
+      ]),
+      new Map(),
+      NOW,
+    );
+    const score = (id: string) => scored.find((c) => c.id === id)!.hotScore;
+    expect(score('major')).toBeGreaterThan(score('unrated'));
+    expect(score('unrated')).toBeGreaterThan(score('minor'));
+    expect(scored.find((c) => c.id === 'major')!.whyHot).toContain('Major story');
+    expect(scored.find((c) => c.id === 'unrated')!.components.importance).toBeNull();
+  });
+
+  it('lifts a lone major launch above zero before other outlets join', () => {
+    const [lone] = scoreClusters(
+      [row('a', { importance: 5 })],
+      [member('a', 'openai.com')],
+      new Map(),
+      NOW,
+    );
+    expect(lone!.hotScore).toBeGreaterThan(0);
+  });
+
   it('counts each outlet once: its best weight, its first appearance', () => {
     const [c] = scoreClusters(
       [row('a', { sourceCount: 2 })],

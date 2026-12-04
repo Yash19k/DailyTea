@@ -174,6 +174,7 @@ export async function classifyPending(
           isTechRelevant: item.is_tech_relevant,
           isPromotional: item.is_promotional,
           lowSignal: item.low_signal,
+          importance: item.importance,
           classifiedAt: now,
           searchText: sql`left(concat_ws(' ', ${clusters.searchText}, ${entities.join(' ')}::text), 4000)`,
         })

@@ -7,7 +7,8 @@ import type { Engagement, EngagementTotals, HotComponents } from '../shared/doma
  * the admin preview can re-run them with different weights.
  *
  *   raw = max(0, W_COVERAGE·coverage + W_ENGAGEMENT·engagement
- *                + W_AUTHORITY·(authority − 1) + W_MOMENTUM·momentum)
+ *                + W_AUTHORITY·(authority − 1) + W_MOMENTUM·momentum
+ *                + W_IMPORTANCE·(importance − 3) / 2)
  *   hot = raw · topic_boost · penalty · group_boost / (age_h + 2) ^ GRAVITY
  *
  * Calibrated on live data (CLAUDE.md "Tuned thresholds", PLAN assumption 37). Every term
@@ -16,7 +17,9 @@ import type { Engagement, EngagementTotals, HotComponents } from '../shared/doma
  * into a top-10 spot:
  *  - coverage = ln(distinct outlets) (SPEC: ln(1 + N)), i.e. corroborating outlets;
  *  - authority is centred on a neutral 1.0 source: top outlets add, weak ones subtract;
- *  - momentum counts outlets that joined in the last 2 h after the one that broke the story.
+ *  - momentum counts outlets that joined in the last 2 h after the one that broke the story;
+ *  - importance is the LLM's 1–5 rating of the event itself (classify), centred on 3 so a
+ *    major launch rises before the other outlets catch up and minor items sink; 0 unrated.
  * The SPEC's GRAVITY 1.4 on these log-scaled signals made "newest" beat "covered by 7
  * outlets"; 0.8 keeps a big story in the top 10 for most of a day.
  */
@@ -29,6 +32,7 @@ export const DEFAULT_RANKING_WEIGHTS: Readonly<RankingWeights> = {
   engagement: 0.4,
   authority: 0.4,
   momentum: 0.5,
+  importance: 0.6,
   gravity: 0.8,
 };
 
@@ -48,6 +52,9 @@ export const NEUTRAL_AUTHORITY = 1;
 export const coverageOf = (outlets: number): number => Math.log(Math.max(1, outlets));
 /** ln(1 + outlets that joined in the last 2 h, not counting the one that broke the story). */
 export const momentumOf = (joined2h: number): number => Math.log1p(Math.max(0, joined2h));
+/** −1 (minor) … +1 (industry-shaping); 0 when the story has no rating yet. */
+export const importanceOf = (rating: number | null | undefined): number =>
+  rating == null ? 0 : (Math.min(5, Math.max(1, rating)) - 3) / 2;
 
 const HOUR_MS = 3_600_000;
 
@@ -142,6 +149,8 @@ export interface HotInput {
   sourcesJoined2h: number;
   isPromotional: boolean;
   lowSignal: boolean;
+  /** The LLM's 1–5 rating; null when not classified (yet). */
+  importance?: number | null;
   /** Distinct devices that reacted (SPEC §11.2). */
   uniqueReactors: number;
 }
@@ -167,6 +176,7 @@ export function computeHot(
   const authority = authorityOf(input.outletWeights);
   const engagement = engagementScore(input.totals);
   const momentum = momentumOf(input.sourcesJoined2h);
+  const importance = importanceOf(input.importance);
   const topicBoost = topicBoosts[input.category] ?? 1;
   const penalty = input.isPromotional || input.lowSignal ? PROMO_PENALTY : 1;
   const groupBoost = groupBoostOf(input.uniqueReactors);
@@ -175,7 +185,8 @@ export function computeHot(
     weights.coverage * coverage +
       weights.engagement * engagement +
       weights.authority * (authority - NEUTRAL_AUTHORITY) +
-      weights.momentum * momentum,
+      weights.momentum * momentum +
+      weights.importance * importance,
   );
   const score = (raw * topicBoost * penalty * groupBoost) / Math.pow(ageH + 2, weights.gravity);
   return {
@@ -186,6 +197,7 @@ export function computeHot(
       authority: round(authority),
       engagement: round(engagement),
       momentum: round(momentum),
+      importance: input.importance ?? null,
       topicBoost,
       penalty,
       groupBoost: round(groupBoost),

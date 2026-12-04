@@ -96,6 +96,8 @@ export interface HotComponents {
   authority?: number;
   engagement?: number;
   momentum?: number;
+  /** The LLM's 1–5 importance rating, when the story is classified. */
+  importance?: number | null;
   topicBoost?: number;
   penalty?: number;
   groupBoost?: number;

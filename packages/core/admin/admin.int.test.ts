@@ -139,8 +139,22 @@ describe('rankingPreview', () => {
       article: { engagement: { hn: { id: 1, points: 900, comments: 400 } } },
     });
 
-    const coverageOnly = { coverage: 2, engagement: 0, authority: 0, momentum: 0, gravity: 0.8 };
-    const engagementOnly = { coverage: 0, engagement: 2, authority: 0, momentum: 0, gravity: 0.8 };
+    const coverageOnly = {
+      coverage: 2,
+      engagement: 0,
+      authority: 0,
+      momentum: 0,
+      importance: 0,
+      gravity: 0.8,
+    };
+    const engagementOnly = {
+      coverage: 0,
+      engagement: 2,
+      authority: 0,
+      momentum: 0,
+      importance: 0,
+      gravity: 0.8,
+    };
     await saveRankingWeights(coverageOnly);
 
     const preview = await rankingPreview(engagementOnly, { now: NOW });
@@ -157,7 +171,14 @@ describe('rankingPreview', () => {
   });
 
   it('saves weights for the rank job', async () => {
-    const w = { coverage: 1.5, engagement: 0.6, authority: 0.3, momentum: 0.4, gravity: 1.1 };
+    const w = {
+      coverage: 1.5,
+      engagement: 0.6,
+      authority: 0.3,
+      momentum: 0.4,
+      importance: 0.5,
+      gravity: 1.1,
+    };
     await saveRankingWeights(w);
     clearSettingsCache();
     expect(await getSetting('ranking_weights')).toEqual(w);

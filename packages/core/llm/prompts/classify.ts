@@ -22,6 +22,7 @@ export const ClassifyItemSchema = z.object({
   is_tech_relevant: z.boolean(),
   is_promotional: z.boolean(),
   low_signal: z.boolean(),
+  importance: z.number().int().min(1).max(5).default(3),
 });
 export type ClassifyItem = z.infer<typeof ClassifyItemSchema>;
 export const ClassifyResponseSchema = z.array(ClassifyItemSchema);
@@ -51,6 +52,13 @@ ${CATEGORY_GUIDE}
 - is_tech_relevant: false only when the story is not about technology at all (sports, celebrity, general politics or finance with no tech angle).
 - is_promotional: true for sponsored posts, deals and discounts, marketing, webinars or listicles that sell something.
 - low_signal: true for minor items: regional availability, small feature tweaks, routine announcements, basic how-tos, opinion fluff.
+- importance: how significant the story is for people following AI and tech, from 1 to 5:
+  5 = industry-shaping: a frontier model or flagship product launch by a major lab or Big Tech company, a deal or funding round of $1B+, a breach or outage affecting millions, landmark regulation or a court ruling;
+  4 = major: a notable launch, a large funding round or acquisition, an important research result, a significant policy move;
+  3 = solid news most readers would care about;
+  2 = niche: of interest to a specialist audience;
+  1 = minor: tips, small updates, opinion, listicles.
+  Judge the event, not how sensational the headline sounds; most stories are 2 or 3.
 
 "default_category" is only the source's usual topic; choose the category from the story itself.
 

@@ -13,6 +13,7 @@ export interface RankingWeights {
   engagement: number;
   authority: number;
   momentum: number;
+  importance: number;
   gravity: number;
 }
 
@@ -52,6 +53,14 @@ export const RANKING_WEIGHT_FIELDS: ReadonlyArray<{
     key: 'momentum',
     label: 'Momentum',
     hint: 'outlets joining in the last 2 h',
+    min: 0,
+    max: 5,
+    step: 0.05,
+  },
+  {
+    key: 'importance',
+    label: 'Importance',
+    hint: 'the AI’s 1–5 rating of how big the story is',
     min: 0,
     max: 5,
     step: 0.05,

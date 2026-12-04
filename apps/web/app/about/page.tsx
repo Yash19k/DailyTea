@@ -101,6 +101,11 @@ export default async function AboutPage() {
             aggregators and community sites.
           </Term>
           <Term name="Momentum">outlets that picked the story up in the last two hours.</Term>
+          <Term name="Importance">
+            how big the event itself is, rated 1–5 by the AI when it sorts the story: a frontier
+            model launch or a billion-dollar deal rises before other outlets catch up, minor tips
+            sink.
+          </Term>
           <Term name="Freshness">
             the total is divided by the story’s age, so a big story stays near the top for about a
             day while a small one fades within hours.
@@ -115,6 +120,7 @@ export default async function AboutPage() {
         <pre className="relative mt-4 overflow-x-auto rounded-lg border border-border bg-surface p-3 font-mono text-xs leading-relaxed text-muted">
           {`raw = ${weights.coverage}·ln(outlets) + ${weights.engagement}·engagement
     + ${weights.authority}·(authority − 1) + ${weights.momentum}·ln(1 + new outlets in 2 h)
+    + ${weights.importance}·(importance − 3) / 2
 hot = max(0, raw) × topic × promo / (age_hours + 2)^${weights.gravity}`}
         </pre>
         <p className="mt-4">

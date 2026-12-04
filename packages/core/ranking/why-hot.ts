@@ -4,6 +4,7 @@ import {
   coverageOf,
   DEFAULT_RANKING_WEIGHTS,
   engagementParts,
+  importanceOf,
   momentumOf,
   type RankingWeights,
 } from './hot';
@@ -32,6 +33,8 @@ export const CHIP_THRESHOLDS = {
   justInSources: 2,
   /** "Your group likes this": distinct people who reacted. */
   groupReactors: 2,
+  /** "Major story": the LLM rated it 5 (industry-shaping). */
+  majorStory: 5,
 } as const;
 
 export interface WhyHotInput {
@@ -43,6 +46,8 @@ export interface WhyHotInput {
   officialWeight?: number;
   ageH: number;
   uniqueReactors: number;
+  /** The LLM's 1–5 rating, if classified. */
+  importance?: number | null;
 }
 
 const plural = (count: number, one: string, many: string) =>
@@ -83,6 +88,9 @@ export function whyHot(
       `Rising fast · +${input.sourcesJoined2h} sources in 2h`,
       weights.momentum * momentumOf(input.sourcesJoined2h),
     );
+  }
+  if ((input.importance ?? 0) >= CHIP_THRESHOLDS.majorStory) {
+    add('Major story', weights.importance * importanceOf(input.importance));
   }
   if (input.officialOrg) {
     add(`Official · from ${input.officialOrg}`, weights.authority * (input.officialWeight ?? 1));

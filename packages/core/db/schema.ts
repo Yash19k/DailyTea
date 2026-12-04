@@ -172,6 +172,8 @@ export const clusters = pgTable(
     isPromotional: boolean('is_promotional').notNull().default(false),
     isTechRelevant: boolean('is_tech_relevant').notNull().default(true),
     lowSignal: boolean('low_signal').notNull().default(false),
+    /** The LLM's 1–5 rating of how significant the story is (null until classified). */
+    importance: smallint('importance'),
     firstSeenAt: tstz('first_seen_at').notNull().defaultNow(),
     lastUpdatedAt: tstz('last_updated_at').notNull().defaultNow(),
     /** Earliest member published_at (denormalised for ranking). */

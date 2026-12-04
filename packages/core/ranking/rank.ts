@@ -32,6 +32,7 @@ export interface RankClusterRow {
   category: Category;
   isPromotional: boolean;
   lowSignal: boolean;
+  importance: number | null;
   isTechRelevant: boolean;
   firstSeenAt: Date;
   earliestPublishedAt: Date | null;
@@ -123,6 +124,7 @@ export function scoreClusters(
         sourcesJoined2h,
         isPromotional: c.isPromotional,
         lowSignal: c.lowSignal,
+        importance: c.importance,
         uniqueReactors,
       },
       now,
@@ -138,6 +140,7 @@ export function scoreClusters(
         officialWeight: official?.weight,
         ageH: hot.components.ageH ?? 0,
         uniqueReactors,
+        importance: c.importance,
       },
       weights,
     );
@@ -184,13 +187,14 @@ export async function loadRankInputs(now: Date): Promise<{
     category: Category;
     is_promotional: boolean;
     low_signal: boolean;
+    importance: number | null;
     is_tech_relevant: boolean;
     first_seen_at: Date | string;
     earliest_published_at: Date | string | null;
     source_count: number;
     breaking_alerted_at: Date | string | null;
   }>(sql`
-    select c.id::text as id, c.title, c.category, c.is_promotional, c.low_signal,
+    select c.id::text as id, c.title, c.category, c.is_promotional, c.low_signal, c.importance,
            c.is_tech_relevant, c.first_seen_at, c.earliest_published_at, c.source_count,
            c.breaking_alerted_at
     from clusters c
@@ -226,6 +230,7 @@ export async function loadRankInputs(now: Date): Promise<{
       category: r.category,
       isPromotional: r.is_promotional,
       lowSignal: r.low_signal,
+      importance: r.importance === null ? null : Number(r.importance),
       isTechRelevant: r.is_tech_relevant,
       firstSeenAt: new Date(r.first_seen_at),
       earliestPublishedAt: toDate(r.earliest_published_at),
