@@ -62,10 +62,19 @@ export interface StoryCardData {
   outlet: string;
   outletDomain: string;
   excerpt: string | null;
+  /** The story's picture (a covering outlet's own thumbnail), with that outlet for credit. */
+  image: StoryImage | null;
   /** What the share button adds to the headline and link (SPEC §9), when it exists yet. */
   share: StoryShare;
   /** Group reactions (SPEC §11.2). */
   reactions: ReactionCounts;
+}
+
+export interface StoryImage {
+  /** https URL on the outlet's own server; shown as-is (no proxy), without a referrer. */
+  url: string;
+  /** The outlet the picture comes from ("TechCrunch"). */
+  credit: string;
 }
 
 export interface StoryShare {

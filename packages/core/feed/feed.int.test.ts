@@ -2,6 +2,7 @@ import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { closeDb, getDb } from '../db/client';
 import {
+  articles,
   clusterMerges,
   clusters,
   jobRuns,
@@ -233,6 +234,65 @@ describe('getFeed', () => {
     const day = await getFeed(filters(), { now: NOW });
     expect(day.items[0]?.storyAt).toBe(hoursAgo(7).toISOString());
     expect((await getFeed(filters({ window: '6h' }), { now: NOW })).items).toEqual([]);
+  });
+});
+
+describe('card pictures', () => {
+  /** Sets each article's image_url in outlet order. */
+  async function images(c: Cluster, urls: Array<string | null>) {
+    const rows = await getDb()
+      .select({ id: articles.id })
+      .from(articles)
+      .where(eq(articles.clusterId, c.id))
+      .orderBy(articles.id);
+    for (const [i, r] of rows.entries())
+      await getDb()
+        .update(articles)
+        .set({ imageUrl: urls[i] ?? null })
+        .where(eq(articles.id, r.id));
+  }
+  const imageOf = async (title: string) =>
+    (await getFeed(filters(), { now: NOW })).items.find((s) => s.title === title)?.image;
+
+  it("prefers the representative's picture and credits its outlet", async () => {
+    const c = await story('Pictured', {
+      hotScore: 2,
+      outlets: [{ domain: 'first.example.com' }, { domain: 'second.example.com' }],
+    });
+    await images(c, ['https://first.example.com/a.jpg', 'https://second.example.com/b.jpg']);
+    expect(await imageOf('Pictured')).toEqual({
+      url: 'https://first.example.com/a.jpg',
+      credit: 'first',
+    });
+  });
+
+  it('borrows another outlet’s picture and skips logos, SVGs and plain http', async () => {
+    const c = await story('Borrowed', {
+      hotScore: 2,
+      outlets: [
+        { domain: 'gnews.example.com' },
+        { domain: 'logo.example.com' },
+        { domain: 'http.example.com' },
+        { domain: 'svg.example.com' },
+        { domain: 'photo.example.com' },
+      ],
+    });
+    await images(c, [
+      null,
+      'https://logo.example.com/static/site-logo.png',
+      'http://http.example.com/a.jpg',
+      'https://svg.example.com/a.svg',
+      'https://photo.example.com/news/a.jpg?w=800',
+    ]);
+    expect(await imageOf('Borrowed')).toEqual({
+      url: 'https://photo.example.com/news/a.jpg?w=800',
+      credit: 'photo',
+    });
+  });
+
+  it('is null when no covering article has a usable picture', async () => {
+    await story('Bare', { hotScore: 2 });
+    expect(await imageOf('Bare')).toBeNull();
   });
 });
 

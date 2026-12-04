@@ -149,9 +149,10 @@ export function Feed({
           aria-busy={switching}
           className={cn('space-y-3 transition-opacity', switching && 'opacity-50')}
         >
-          {stories.map((story) => (
+          {stories.map((story, i) => (
             <li key={story.id}>
-              <StoryCard story={story} />
+              {/* The top story leads (not in search results). */}
+              <StoryCard story={story} lead={i === 0 && !filters.q} />
             </li>
           ))}
         </ol>

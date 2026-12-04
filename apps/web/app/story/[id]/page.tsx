@@ -22,6 +22,7 @@ import { ShareButton, SharedNote } from '@/components/share-buttons';
 import { StoryCard } from '@/components/story-card';
 import { StoryChat } from '@/components/story-chat';
 import { SummaryPanel } from '@/components/summary-panel';
+import { StoryImage } from '@/components/story-image';
 import { TimeAgo } from '@/components/time-ago';
 import { WhyHotChips } from '@/components/why-hot';
 import { categoryHref, entityHref, faviconSrc, storyPath } from '@/lib/links';
@@ -113,6 +114,13 @@ export default async function StoryPage({ params }: Params) {
           <WhyHotChips chips={s.whyHot} />
           {s.hotDisplay > 0 && <HotMeter value={s.hotDisplay} />}
         </div>
+      )}
+
+      {s.image && (
+        <figure className="mt-5">
+          <StoryImage story={s} className="aspect-[2/1] w-full rounded-xl" eager />
+          <figcaption className="mt-1.5 text-xs text-muted">Image: {s.image.credit}</figcaption>
+        </figure>
       )}
 
       {s.excerpt && (

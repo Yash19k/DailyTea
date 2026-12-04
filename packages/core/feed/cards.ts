@@ -33,6 +33,15 @@ export const STORY_AT = sql`date_trunc('milliseconds', least(greatest(
 export const ARTICLE_DOMAIN = sql`coalesce(a.outlet_domain,
   regexp_replace(lower(substring(a.url from '^[a-zA-Z][a-zA-Z0-9+.-]*://([^/:?#]+)')), '^www\\.', ''))`;
 
+/**
+ * A picture for the card: the feed's or page's own thumbnail (SPEC §8.3), https only (no
+ * mixed content), and not an SVG, GIF or a file named like a logo or placeholder, which are
+ * usually the outlet's brand rather than the story. Any covering article can lend it.
+ */
+export const USABLE_IMAGE = sql`a.image_url ~* '^https://[^/]+/'
+  and a.image_url !~* '\\.(svg|gif)([?#]|$)'
+  and a.image_url !~* '(logo|placeholder|default[-_]?(image|og|share)|favicon|avatar|blank)'`;
+
 /** Outlets are counted like `clusters.source_count`: one per outlet domain (else per source). */
 const OUTLET_KEY = sql`coalesce(a.outlet_domain, 'source:' || a.source_id)`;
 
@@ -51,6 +60,8 @@ export type CardRow = {
   outlet_domain: string | null;
   excerpt: string | null;
   outlets: OutletRef[] | null;
+  image_url: string | null;
+  image_outlet: string | null;
   share_hook: string | null;
   /** Cached `{ basis, data }` of the current content version, if any. */
   tldr: { data?: { bullets?: unknown } } | null;
@@ -77,6 +88,7 @@ export async function selectCards(opts: {
     select p.id::text as id, p.title, p.category, p.story_at, p.last_updated_at as updated_at,
            p.source_count, p.hot_score, p.hot_display, p.why_hot,
            rep.url, rep.outlet, rep.domain as outlet_domain, rep.excerpt, outs.outlets,
+           img.image_url, img.outlet as image_outlet,
            p.share_hook,
            (select s.content from summaries s where s.cluster_id = p.id and s.mode = 'tldr'
               and s.content_version = p.content_version) as tldr,
@@ -93,6 +105,13 @@ export async function selectCards(opts: {
       order by (a.id = p.representative_article_id) desc, s.weight desc, a.fetched_at asc
       limit 1
     ) rep on true
+    left join lateral (
+      select a.image_url, coalesce(a.outlet, s.name) as outlet
+      from articles a join sources s on s.id = a.source_id
+      where a.cluster_id = p.id and ${USABLE_IMAGE}
+      order by (a.id = p.representative_article_id) desc, s.weight desc, a.fetched_at asc
+      limit 1
+    ) img on true
     left join lateral (
       select jsonb_agg(jsonb_build_object('name', o.name, 'domain', o.domain)
                        order by o.w desc, o.t asc) as outlets
@@ -153,6 +172,7 @@ export function toCard(r: CardRow): StoryCardData {
     outlet: r.outlet ?? '',
     outletDomain: r.outlet_domain ?? '',
     excerpt: cardExcerpt(r.excerpt, r.title),
+    image: r.image_url ? { url: r.image_url, credit: r.image_outlet ?? '' } : null,
     share: shareOf(r),
     reactions: reactionCounts(r.reactions),
   };

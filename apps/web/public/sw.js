@@ -3,7 +3,7 @@
  * the last loaded feed. Plain JavaScript, served as-is from /sw.js (no build step).
  * Bump VERSION to drop the old caches.
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const STATIC_CACHE = `tp-static-${VERSION}`;
 const FEED_CACHE = `tp-feed-${VERSION}`;
 const MAX_STATIC = 150;

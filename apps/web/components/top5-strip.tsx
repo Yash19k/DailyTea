@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { storyPath } from '@/lib/links';
 import { FaviconStack } from './favicon-stack';
 import { ShareButton, SharedNote } from './share-buttons';
+import { StoryImage } from './story-image';
 import { TimeAgo } from './time-ago';
 
 /**
@@ -43,47 +44,59 @@ function Top5Card({ pick }: { pick: TopPick }) {
       <article
         data-story-card
         aria-labelledby={`top5-${story.id}`}
-        className="flex h-full flex-col rounded-lg border border-border bg-surface p-3 has-[a[data-card-link]:focus-visible]:border-accent"
+        className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-surface has-[a[data-card-link]:focus-visible]:border-accent"
       >
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-lg leading-none font-semibold text-accent-text">
-            <span className="sr-only">Rank </span>
-            {rank}
-          </span>
-          <FaviconStack outlets={story.outlets} total={story.sourceCount} />
-        </div>
-        <h3
-          id={`top5-${story.id}`}
-          className="mt-2 line-clamp-4 text-sm leading-snug font-semibold"
-        >
-          <Link data-card-link href={storyPath(story.id)} className="hover:underline">
-            {story.title}
-          </Link>
-        </h3>
-        {hook && <p className="mt-1.5 line-clamp-2 text-xs text-muted">{hook}</p>}
-        <p className="mt-auto pt-3 font-mono text-[11px] text-muted">
-          {story.sourceCount} {story.sourceCount === 1 ? 'source' : 'sources'} ·{' '}
-          <TimeAgo iso={story.storyAt} />
-        </p>
-        <SharedNote id={story.id} server={lastShared} className="mt-1" />
-        <div className="mt-2.5 flex gap-1.5">
-          <ShareButton
-            story={target}
-            channel="whatsapp"
-            className="min-h-10 flex-1 rounded-md bg-accent px-2 text-sm font-medium text-accent-fg hover:opacity-90"
+        <Link href={storyPath(story.id)} tabIndex={-1} aria-hidden className="relative block">
+          {/* Without a picture, a short band in the category's colour keeps the cards aligned. */}
+          <StoryImage
+            story={story}
+            className={story.image ? 'aspect-[16/9] w-full' : 'h-16 w-full'}
+            eager={rank <= 2}
+            showLabel={false}
+          />
+          <span className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/60 to-transparent" />
+        </Link>
+        <div className="relative flex flex-1 flex-col px-3 pb-3">
+          <div className="-mt-5 flex items-end justify-between gap-2">
+            <span className="relative flex size-9 items-center justify-center rounded-lg bg-accent font-mono text-lg leading-none font-bold text-accent-fg shadow-md ring-2 ring-surface">
+              <span className="sr-only">Rank </span>
+              {rank}
+            </span>
+            <FaviconStack outlets={story.outlets} total={story.sourceCount} className="pb-0.5" />
+          </div>
+          <h3
+            id={`top5-${story.id}`}
+            className="mt-2 line-clamp-4 text-sm leading-snug font-semibold"
           >
-            <MessageCircle aria-hidden className="size-4" />
-            Send to WhatsApp
-          </ShareButton>
-          <ShareButton
-            story={target}
-            channel="copy"
-            aria-label="Copy message"
-            title="Copy message"
-            className="min-h-10 w-10 shrink-0 rounded-md border border-border text-muted hover:bg-surface-2 hover:text-fg"
-          >
-            <Copy aria-hidden className="size-4" />
-          </ShareButton>
+            <Link data-card-link href={storyPath(story.id)} className="hover:underline">
+              {story.title}
+            </Link>
+          </h3>
+          {hook && <p className="mt-1.5 line-clamp-2 text-xs text-muted">{hook}</p>}
+          <p className="mt-auto pt-3 font-mono text-[11px] text-muted">
+            {story.sourceCount} {story.sourceCount === 1 ? 'source' : 'sources'} ·{' '}
+            <TimeAgo iso={story.storyAt} />
+          </p>
+          <SharedNote id={story.id} server={lastShared} className="mt-1" />
+          <div className="mt-2.5 flex gap-1.5">
+            <ShareButton
+              story={target}
+              channel="whatsapp"
+              className="min-h-10 flex-1 rounded-md bg-accent px-2 text-sm font-medium text-accent-fg hover:opacity-90"
+            >
+              <MessageCircle aria-hidden className="size-4" />
+              Send to WhatsApp
+            </ShareButton>
+            <ShareButton
+              story={target}
+              channel="copy"
+              aria-label="Copy message"
+              title="Copy message"
+              className="min-h-10 w-10 shrink-0 rounded-md border border-border text-muted hover:bg-surface-2 hover:text-fg"
+            >
+              <Copy aria-hidden className="size-4" />
+            </ShareButton>
+          </div>
         </div>
       </article>
     </li>
@@ -98,7 +111,7 @@ export function Top5Skeleton() {
         {Array.from({ length: 5 }, (_, i) => (
           <div
             key={i}
-            className="h-48 w-[78%] shrink-0 animate-pulse rounded-lg border border-border bg-surface sm:w-[44%] md:w-auto"
+            className="h-72 w-[78%] shrink-0 animate-pulse rounded-xl border border-border bg-surface sm:w-[44%] md:w-auto"
           />
         ))}
       </div>

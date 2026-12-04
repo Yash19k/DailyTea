@@ -44,6 +44,74 @@
   --ring: #c2410c;
 }
 
+/*
+ * One hue per category (data-cat="<slug>"), for the chip dot and the picture fallback.
+ * Dark-theme values are light enough for text on bg/surface; .light has darker ones.
+ */
+[data-cat] {
+  --cat: var(--muted);
+}
+[data-cat='ai'] {
+  --cat: #a78bfa;
+}
+[data-cat='research'] {
+  --cat: #60a5fa;
+}
+[data-cat='big-tech'] {
+  --cat: #f472b6;
+}
+[data-cat='startups'] {
+  --cat: #4ade80;
+}
+[data-cat='dev-tools'] {
+  --cat: #22d3ee;
+}
+[data-cat='cloud'] {
+  --cat: #7dd3fc;
+}
+[data-cat='security'] {
+  --cat: #f87171;
+}
+[data-cat='hardware'] {
+  --cat: #fbbf24;
+}
+[data-cat='india'] {
+  --cat: #2dd4bf;
+}
+[data-cat='policy'] {
+  --cat: #a3e635;
+}
+.light [data-cat='ai'] {
+  --cat: #7c3aed;
+}
+.light [data-cat='research'] {
+  --cat: #2563eb;
+}
+.light [data-cat='big-tech'] {
+  --cat: #db2777;
+}
+.light [data-cat='startups'] {
+  --cat: #15803d;
+}
+.light [data-cat='dev-tools'] {
+  --cat: #0e7490;
+}
+.light [data-cat='cloud'] {
+  --cat: #0369a1;
+}
+.light [data-cat='security'] {
+  --cat: #dc2626;
+}
+.light [data-cat='hardware'] {
+  --cat: #b45309;
+}
+.light [data-cat='india'] {
+  --cat: #0f766e;
+}
+.light [data-cat='policy'] {
+  --cat: #4d7c0f;
+}
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
@@ -91,6 +159,17 @@
   ::selection {
     background: var(--accent-soft);
   }
+}
+
+/* The picture fallback: the category hue fading into the surface. */
+@utility cat-wash {
+  background:
+    radial-gradient(
+      120% 90% at 100% 0%,
+      color-mix(in srgb, var(--cat) 38%, transparent),
+      transparent 70%
+    ),
+    linear-gradient(135deg, color-mix(in srgb, var(--cat) 16%, var(--surface-2)), var(--surface-2));
 }
 
 @utility no-scrollbar {
