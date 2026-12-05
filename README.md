@@ -18,6 +18,9 @@ More screenshots: [story](docs/screenshots/story.png) · [daily digest](docs/scr
 - [Operating DailyTea](#operating-dailytea)
 - [Tests](#tests)
 - [Optional WhatsApp bot](#optional-whatsapp-bot)
+- [Tech stack](#tech-stack)
+- [Repository layout](#repository-layout)
+- [Documentation](#documentation)
 
 ## Quick start (local)
 
@@ -106,7 +109,7 @@ Before scoring, the rank job merges stories that ended up split in two. A story 
 - the AI rates the event itself as important (1–5, given when it sorts the story: a frontier model launch or a $1B deal scores high, a minor tip low);
 - people in the group react to it.
 
-The score decays with age. A single article with no engagement scores 0, so the top of the feed is always corroborated or discussed. Readers see the score as a 0–100 hot meter: the story's percentile among the last 48 hours' stories. Next to it, up to three chips say why the story is hot ("Covered by 6 sources", "🔥 340 pts · 120 comments on HN", "Rising fast · +3 sources in 2h", "Major story").
+The score decays with age. A single article with no engagement scores 0, so the top of the feed is always corroborated or discussed. Readers see the score as a 0–100 hot meter: the story's percentile among the last 48 hours' stories that score above 0. Next to it, up to three chips say why the story is hot ("Covered by 6 sources", "🔥 340 pts · 120 comments on HN", "Rising fast · +3 sources in 2h", "Major story").
 
 ```bash
 pnpm job engagement             # refresh HN / Bluesky / HF Papers counts for stories < 48 h old
@@ -295,6 +298,29 @@ pnpm wa-bot:check               # the optional WhatsApp bot: typecheck + unit te
 ## Optional WhatsApp bot
 
 [`services/wa-bot`](services/wa-bot/README.md) can post the daily digest to the group by itself, and optionally one breaking story a day. It is off by default. It runs on a small always-on machine, not on Lambda, and talks to the site only through its API with `BOT_TOKEN`. Read the warning at the top of its README first: it needs a spare WhatsApp number.
+
+## Tech stack
+
+- **Language and tooling**: TypeScript 6 (strict), pnpm 12 workspaces, Node ≥ 24, Zod 4 for every schema.
+- **Site**: Next.js 15 (App Router), Tailwind CSS v4, TanStack Query; installable as an app with a hand-written service worker and web push.
+- **Database**: Postgres 18 with pgvector 0.8 through Drizzle ORM; Docker locally, Neon in production.
+- **AI**: Gemini by default (`gemini-3.5-flash-lite`, `gemini-3.8-flash`, `gemini-embedding-2`), with OpenAI and Amazon Bedrock behind the same interface.
+- **AWS**: Lambda (arm64) for the site and the jobs, EventBridge Scheduler, SQS, SSM Parameter Store, CloudWatch and SNS, deployed with SAM and CloudFormation.
+- **Tests**: Vitest for unit and database tests, Playwright for end-to-end tests; ESLint 9 and Prettier.
+- **WhatsApp bot (optional)**: Baileys 7 in Docker.
+
+## Repository layout
+
+```
+apps/web/          the Next.js site and its API routes (thin: validate, call core, respond)
+packages/core/     all the domain logic: sources, pipeline, ranking, LLM client, feed, summaries, digest, quiz…
+services/jobs/     the scheduled Lambda jobs (SAM template + esbuild bundle)
+services/web/      packages apps/web for Lambda (Lambda Web Adapter), plus the optional CloudFront stack
+services/wa-bot/   the optional WhatsApp bot (its own npm package, outside the workspace)
+infra/base.yaml    the base stack: artifacts bucket, alerts topic, budget
+scripts/           the CLI scripts behind the pnpm commands
+docs/              the architecture diagram and the screenshots
+```
 
 ## Documentation
 
